@@ -1,0 +1,34 @@
+diff --git a/port/src/crash/crash.cpp b/port/src/crash/crash.cpp
+index dc391176..2d8136c2 100644
+--- a/port/src/crash/crash.cpp
++++ b/port/src/crash/crash.cpp
+@@ -51,6 +51,9 @@ std::uint64_t CurrentThreadId() {
+     std::uint64_t id = 0;
+     pthread_threadid_np(nullptr, &id);
+     return id;
++#elif defined(__PROSPERO__)
++    // The PS5 (FreeBSD underneath) has no SYS_gettid; the thread's handle names it as well
++    return static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(pthread_self()));
+ #else
+     return static_cast<std::uint64_t>(syscall(SYS_gettid));
+ #endif
+@@ -565,6 +568,19 @@ void FillRegisters(Capture &capture, const ucontext_t &context) {
+     add("r15", state.__r15);
+     add("rip", state.__rip);
+     add("rflags", state.__rflags);
++#elif defined(__PROSPERO__)
++    // FreeBSD's amd64 mcontext (the PS5 SDK's FreeBSD headers)
++    const auto &state = context.uc_mcontext;
++    add("rax", state.mc_rax);
++    add("rbx", state.mc_rbx);
++    add("rcx", state.mc_rcx);
++    add("rdx", state.mc_rdx);
++    add("rsi", state.mc_rsi);
++    add("rdi", state.mc_rdi);
++    add("rbp", state.mc_rbp);
++    add("rsp", state.mc_rsp);
++    add("rip", state.mc_rip);
++    add("rflags", state.mc_rflags);
+ #elifdef __aarch64__
+     static constexpr const char *kNames[31] = {"x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10",
+                                                "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19", "x20",

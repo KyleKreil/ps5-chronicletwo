@@ -1,0 +1,108 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 788afbd..15295f7 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -8,12 +8,17 @@ license = "MIT"
+ path = "src/rust/lib.rs"
+ crate-type = ["staticlib", "rlib"]
+ 
++# The desktop setup window (src/rust/setup.rs). A console build has none: --no-default-features.
++[features]
++default = ["desktop"]
++desktop = ["dep:eframe", "dep:rfd"]
++
+ [dependencies]
+ cxx = "=1.0.205"
+ crc32fast = "1.5.2"
+ encoding_rs = "=0.8.35"
+-eframe = { version = "=0.36.2", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+-rfd = "=0.17.2"
++eframe = { version = "=0.36.2", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"], optional = true }
++rfd = { version = "=0.17.2", optional = true }
+ gpt_disk_io = { version = "=0.16.2", features = ["std"] }
+ iso9660-rs = "=1.0.2"
+ memmap2 = "0.9.11"
+diff --git a/cmake/KazarovRust.cmake b/cmake/KazarovRust.cmake
+index fc9e9c7..154d0c1 100644
+--- a/cmake/KazarovRust.cmake
++++ b/cmake/KazarovRust.cmake
+@@ -17,7 +17,13 @@ set(CORROSION_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+ FetchContent_MakeAvailable(corrosion)
+ 
+ get_filename_component(KZ_RUST_MANIFEST "${CMAKE_CURRENT_LIST_DIR}/../Cargo.toml" ABSOLUTE)
+-corrosion_import_crate(MANIFEST_PATH ${KZ_RUST_MANIFEST} CRATES kazarov_core)
++if(KZ_PS5)
++    # The console: no desktop setup window. Its target, toolchain and -Zbuild-std come from the PS5
++    # port's ps5-game.cmake (Rust_CARGO_TARGET, Rust_TOOLCHAIN) and build.sh (CARGO_UNSTABLE_BUILD_STD).
++    corrosion_import_crate(MANIFEST_PATH ${KZ_RUST_MANIFEST} CRATES kazarov_core NO_DEFAULT_FEATURES)
++else()
++    corrosion_import_crate(MANIFEST_PATH ${KZ_RUST_MANIFEST} CRATES kazarov_core)
++endif()
+ # Keep the build's seed separate from a completed extraction in the build directory.
+ set(KZ_GAMEPLAY_ARCHIVE "${CMAKE_BINARY_DIR}/assets/data.zip")
+ corrosion_set_env_vars(kazarov_core "KAZAROV_GAMEPLAY_ARCHIVE=${KZ_GAMEPLAY_ARCHIVE}")
+diff --git a/src/cpp/gfx/renderer.cpp b/src/cpp/gfx/renderer.cpp
+index ef93e92..bc1d3fd 100644
+--- a/src/cpp/gfx/renderer.cpp
++++ b/src/cpp/gfx/renderer.cpp
+@@ -186,6 +186,10 @@ void CreateInstance() {
+     info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
+     info.ppEnabledExtensionNames = extensions.data();
+     Check(vkCreateInstance(&info, nullptr, &g.instance), "vkCreateInstance");
++#ifdef __PROSPERO__
++    // The PS5 port reaches RADV through volk, initialised before main (ps5/src/startup.c).
++    volkLoadInstance(g.instance);
++#endif
+ 
+     if (validation) {
+         auto create = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
+@@ -386,6 +390,9 @@ void CreateDevice() {
+     info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
+     info.ppEnabledExtensionNames = extensions.data();
+     Check(vkCreateDevice(g.physical_device, &info, nullptr, &g.device), "vkCreateDevice");
++#ifdef __PROSPERO__
++    volkLoadDevice(g.device);
++#endif
+ #ifdef __ANDROID__
+     LoadCoreDeviceCommands(g.device);
+ #endif
+diff --git a/src/cpp/platform/paths.cpp b/src/cpp/platform/paths.cpp
+index 2c13164..96842ec 100644
+--- a/src/cpp/platform/paths.cpp
++++ b/src/cpp/platform/paths.cpp
+@@ -123,6 +123,9 @@ fs::path PathsExecutable() {
+     if (size > 0 && size < path.size()) {
+         return fs::path(std::wstring_view(path.data(), size));
+     }
++#elif defined(__PROSPERO__)
++    // A PS5 title is its folder, mounted at /app0.
++    return fs::path("/app0/eboot.bin");
+ #elif defined(__linux__)
+     fs::path self = fs::read_symlink("/proc/self/exe", error);
+     if (!error) {
+diff --git a/src/rust/lib.rs b/src/rust/lib.rs
+index 7ebcac5..7f203e6 100644
+--- a/src/rust/lib.rs
++++ b/src/rust/lib.rs
+@@ -1,4 +1,5 @@
+ pub mod core;
++#[cfg(feature = "desktop")]
+ mod setup;
+ 
+ use core::zip_archive::Archive;
+@@ -61,7 +62,14 @@ mod ffi {
+ }
+ 
+ fn setup_data(title: &str, data_root: &str) -> Result<bool, core::CoreError> {
+-    setup::run(title, data_root.as_ref())
++    #[cfg(feature = "desktop")]
++    return setup::run(title, data_root.as_ref());
++    // Without the desktop window (the PS5 port) the data is extracted beforehand on a computer.
++    #[cfg(not(feature = "desktop"))]
++    {
++        let _ = (title, data_root);
++        Ok(false)
++    }
+ }
+ 
+ fn bridge_smoke(value: &str) -> Result<String, core::CoreError> {

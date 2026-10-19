@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Chronicle Two for the PlayStation 5 - cc-rs C++ → PS5 SDK compiler shim (cxx's cxx.cc) (from rlx-ps5's
+# scripts/ps5-cc, MIT-RLX/rlx 326e3e4, MIT OR Apache-2.0). Requires PS5_PAYLOAD_SDK.
+#
+# kazarov_core is a staticlib, so this is mostly the C compiler for cc-built dependencies (zstd-sys,
+# cxx). The title is linked by ps5/tools/link-title.sh, not by rustc.
+#
+# rustc links the prebuilt FreeBSD std against FreeBSD's system libraries; the
+# console has none of them. Sony's libc (libc + libSceLibcInternal) carries the
+# libm/librt functions, the SDK's libunwind stands in for libgcc_s, and
+# `-nodefaultlibs` is dropped so prospero-clang adds Sony's libs and crt.
+# As the C compiler for cc-built dependencies it drops cc-rs's `--target=`.
+# Logs the original link line to $PS5_LINK_LOG when set.
+set -euo pipefail
+: "${PS5_PAYLOAD_SDK:?set PS5_PAYLOAD_SDK to the ps5-payload-dev SDK}"
+if [ -n "${PS5_LINK_LOG:-}" ]; then printf '%q ' "$@" > "$PS5_LINK_LOG"; fi
+
+args=()
+for a in "$@"; do
+    case "$a" in
+        -lrt | -lutil | -lexecinfo | -lkvm | -lmemstat | -lprocstat | -ldevstat | -lm) ;;
+        -nodefaultlibs) ;;
+        -lgcc_s) args+=("-lunwind") ;;
+        # cc-rs passes its own `--target=x86_64-unknown-freebsd`, which would
+        # override prospero-clang's `x86_64-sie-ps5`; keep the rest of its
+        # defaults (optimization level, -fPIC).
+        --target=*) ;;
+        *) args+=("$a") ;;
+    esac
+done
+# (rlx-ps5's `ld --wrap` of stat/dirent is not here: link-title.sh renames them in the Rust archive.)
+exec "$PS5_PAYLOAD_SDK/bin/prospero-clang++" "${args[@]}"

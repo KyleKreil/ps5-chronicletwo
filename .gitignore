@@ -1,0 +1,12 @@
+# fetched and built dependencies
+.deps/
+build/
+dist/
+klog/
+# the user's own game files: never committed
+rom/
+data/
+*.iso
+run/
+__pycache__/
+docs/

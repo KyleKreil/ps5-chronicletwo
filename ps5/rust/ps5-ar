@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Chronicle Two for the PlayStation 5 - archiver for cc-built dependencies (from rlx-ps5's scripts/ps5-ar).
+set -euo pipefail
+: "${PS5_PAYLOAD_SDK:?set PS5_PAYLOAD_SDK to the ps5-payload-dev SDK}"
+exec "$PS5_PAYLOAD_SDK/bin/prospero-ar" "$@"

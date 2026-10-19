@@ -1,0 +1,3 @@
+[submodule "vendor/ChronicleTwo"]
+	path = vendor/ChronicleTwo
+	url = https://github.com/TheMoonPeople/ChronicleTwo
