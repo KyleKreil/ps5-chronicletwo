@@ -38,6 +38,10 @@ set(CPPTRACE_UNWIND_WITH_NOTHING ON CACHE BOOL "" FORCE)
 set(CPPTRACE_GET_SYMBOLS_WITH_NOTHING ON CACHE BOOL "" FORCE)
 set(CPPTRACE_DEMANGLE_WITH_NOTHING ON CACHE BOOL "" FORCE)
 
+# No C++ modules in the port: no scan for them either. (CMake's scan runs clang-scan-deps on the
+# compile line, without the SDK compiler's sysroot and include paths, and finds no header.)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
 # -fno-omit-frame-pointer: the console's crash backtraces are frame-pointer walks
 add_compile_options(-g1 -ffunction-sections -fdata-sections -fno-omit-frame-pointer -march=znver2)
 # Clang's PS5 target has C++ exceptions and RTTI off by default; the port throws and uses typeid
