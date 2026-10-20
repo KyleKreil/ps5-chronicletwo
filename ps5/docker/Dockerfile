@@ -66,7 +66,8 @@ RUN cd PS5_Vulkan \
     && ls -la build/host/ps5-native-tool runtime/libc.prx
 
 COPY entrypoint.sh /usr/local/bin/ps5-entrypoint
-RUN chmod +x /usr/local/bin/ps5-entrypoint
+# (any CR a Windows checkout left in it would make its shebang "bash\r")
+RUN sed -i 's/\r$//' /usr/local/bin/ps5-entrypoint && chmod +x /usr/local/bin/ps5-entrypoint
 WORKDIR /ps5/ps5-chronicletwo
 ENTRYPOINT ["/usr/local/bin/ps5-entrypoint"]
 CMD ["ps5/tools/build.sh"]
