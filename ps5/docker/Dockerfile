@@ -65,6 +65,11 @@ RUN cd PS5_Vulkan \
         "$zlib" -o build/host/ps5-native-tool \
     && ls -la build/host/ps5-native-tool runtime/libc.prx
 
+# Rust's FreeBSD target for nightly. The build rebuilds std with -Zbuild-std, but Corrosion refuses a
+# target rustup does not list as installed. (Here, not with the toolchains: a change up there would
+# redo the RADV layer.)
+RUN rustup target add x86_64-unknown-freebsd --toolchain nightly
+
 COPY entrypoint.sh /usr/local/bin/ps5-entrypoint
 # (any CR a Windows checkout left in it would make its shebang "bash\r")
 RUN sed -i 's/\r$//' /usr/local/bin/ps5-entrypoint && chmod +x /usr/local/bin/ps5-entrypoint
