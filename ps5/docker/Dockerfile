@@ -41,11 +41,13 @@ RUN git clone https://github.com/mihawk-99/PS5_PayloadSDK \
     && git clone https://github.com/mihawk-99/PS5_Vulkan \
     && git -C PS5_Vulkan checkout -q "$PS5_VULKAN_REVISION"
 
-# RADV (release), the host packaging tool and libc.prx: what ps5/tools/link-title.sh links with
+# RADV (release), the host packaging tool and libc.prx: what ps5/tools/link-title.sh links with.
+# PS5_Vulkan keeps its scripts without the executable bit (its Makefile runs them through bash),
+# so they are run the same way here.
 RUN cd PS5_Vulkan \
     && (make doctor || true) \
     && make deps \
-    && tools/build-radv.sh release \
+    && bash tools/build-radv.sh release \
     && make app \
     && ls -la .deps/native/radv-release/lib/libvulkan_radeon.ps5.a build/host/ps5-native-tool runtime/libc.prx
 
