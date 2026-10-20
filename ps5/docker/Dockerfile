@@ -41,15 +41,29 @@ RUN git clone https://github.com/mihawk-99/PS5_PayloadSDK \
     && git clone https://github.com/mihawk-99/PS5_Vulkan \
     && git -C PS5_Vulkan checkout -q "$PS5_VULKAN_REVISION"
 
-# RADV (release), the host packaging tool and libc.prx: what ps5/tools/link-title.sh links with.
+# RADV (release): the slow part, in a layer of its own so later steps can change without redoing it.
 # PS5_Vulkan keeps its scripts without the executable bit (its Makefile runs them through bash),
 # so they are run the same way here.
 RUN cd PS5_Vulkan \
     && (make doctor || true) \
     && make deps \
     && bash tools/build-radv.sh release \
-    && make app \
-    && ls -la .deps/native/radv-release/lib/libvulkan_radeon.ps5.a build/host/ps5-native-tool runtime/libc.prx
+    && ls -la .deps/native/radv-release/lib/libvulkan_radeon.ps5.a
+
+# The host packaging tool and libc.prx, which ps5/tools/link-title.sh links and signs with. Not
+# `make app`: that also links PS5_Vulkan's sample app, whose link at this revision leaves out the
+# SDK's platform layer (undefined ps5_fp_ieee from app_crt.o), and the title here does not need it.
+# The tool is compiled as PS5_Vulkan's tools/build.sh compiles it, without -Werror (a newer host
+# clang may warn where clang 18 did not).
+RUN cd PS5_Vulkan \
+    && make runtime/libc.prx \
+    && mkdir -p build/host \
+    && zlib=$(find .deps/native/zlib/root -type f -name libz.a -print -quit) \
+    && clang++ -std=c++20 -O2 -I .deps/native/zlib/root/usr/include \
+        tooling/native/native_app_builder.cpp tooling/native/self_container.cpp \
+        tooling/native/elf_object.cpp tooling/native/sce_module_writer.cpp \
+        "$zlib" -o build/host/ps5-native-tool \
+    && ls -la build/host/ps5-native-tool runtime/libc.prx
 
 COPY entrypoint.sh /usr/local/bin/ps5-entrypoint
 RUN chmod +x /usr/local/bin/ps5-entrypoint
