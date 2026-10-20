@@ -21,8 +21,8 @@ FROM --platform=linux/amd64 archlinux:latest
 
 RUN pacman -Syu --noconfirm --needed \
         base-devel clang llvm lld libclc spirv-llvm-translator spirv-headers \
-        python python-pip python-mako python-markupsafe python-ply \
-        git curl wget unzip tar pkgconf cmake ninja meson glslang nasm ccache \
+        python python-pip python-mako python-markupsafe python-ply python-packaging python-yaml \
+        git curl wget unzip tar rsync pkgconf cmake ninja meson glslang nasm ccache bison flex \
         rustup sdl3 vulkan-headers vulkan-icd-loader \
     && pacman -Scc --noconfirm
 
