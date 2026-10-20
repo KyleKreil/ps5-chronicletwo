@@ -1,0 +1,6 @@
+# Everything is built and run in Linux (ps5/docker): LF line endings on every platform, including a
+# Windows checkout with core.autocrlf=true, where CRLF scripts fail with "env: 'bash\r'".
+* text=auto eol=lf
+*.png binary
+*.dds binary
+*.at9 binary
