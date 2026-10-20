@@ -91,6 +91,10 @@ if(NOT TARGET SDL3::SDL3)
     add_library(SDL3::SDL3 ALIAS SDL3-static)
 endif()
 
+# stb_image.h: Kazarov downloads it into the build tree (kz_port/vendor), but the SDK's toolchain
+# file confines find_path to its sysroot, so port/CMakeLists.txt's search never looks there
+set(CT_STB_IMAGE_INCLUDE_DIR ${CMAKE_BINARY_DIR}/kz_port/vendor CACHE PATH "" FORCE)
+
 # Iconv: the console's libc has none
 set(Iconv_INCLUDE_DIR ${ICONV_DIR}/include CACHE PATH "" FORCE)
 set(Iconv_LIBRARY ${ICONV_DIR}/lib/libiconv.a CACHE FILEPATH "" FORCE)
