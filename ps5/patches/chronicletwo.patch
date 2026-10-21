@@ -32,3 +32,58 @@ index dc391176..2d8136c2 100644
  #elifdef __aarch64__
      static constexpr const char *kNames[31] = {"x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10",
                                                 "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19", "x20",
+diff --git a/port/src/runtime.cpp b/port/src/runtime.cpp
+index b0c366b0..e2947997 100644
+--- a/port/src/runtime.cpp
++++ b/port/src/runtime.cpp
+@@ -17,7 +17,7 @@ extern "C" [[noreturn]] void __assert(const char *file, int line, const char *ex
+ }
+ 
+ // glibc declares these noexcept; Apple's libc and the Windows CRT do not.
+-#if defined(__APPLE__) || defined(_WIN32)
++#if defined(__APPLE__) || defined(_WIN32) || defined(__PROSPERO__)
+ #define LIBC_NOEXCEPT
+ #else
+ #define LIBC_NOEXCEPT noexcept
+diff --git a/ps2/include/crandom.hpp b/ps2/include/crandom.hpp
+index d03e302e..e83dcdda 100644
+--- a/ps2/include/crandom.hpp
++++ b/ps2/include/crandom.hpp
+@@ -40,4 +40,6 @@ STATIC_ASSERT(sizeof(CRandom) == 0x4);
+  * @address 0x321B60
+  * @size 0x24
+  */
++#ifndef __PROSPERO__ // the PS5 SDK's libc++ (LLVM 18) declares ::abs(float) in <stdlib.h>
+ float abs(float value);
++#endif
+diff --git a/ps2/include/sce/libpad.h b/ps2/include/sce/libpad.h
+index e9d6b81f..0f84d0fd 100644
+--- a/ps2/include/sce/libpad.h
++++ b/ps2/include/sce/libpad.h
+@@ -15,6 +15,13 @@
+ #define InfoModeCurID 1
+ #define InfoModeCurExID 2
+ 
++#ifdef __PROSPERO__
++// The PS5's own libScePad has a scePadInit and a scePadRead, which the console's input layer
++// imports: the PS2's are renamed so the title's do not stand in for them
++#define scePadInit ps2_scePadInit
++#define scePadRead ps2_scePadRead
++#endif
++
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+diff --git a/ps2/src/crandom.cpp b/ps2/src/crandom.cpp
+index c5ac173c..e7bb7760 100644
+--- a/ps2/src/crandom.cpp
++++ b/ps2/src/crandom.cpp
+@@ -13,6 +13,8 @@ float CRandom::nget() {
+     return sum - 6.0f;
+ }
+ 
++#ifndef __PROSPERO__
+ float abs(float value) {
+     return value < 0.0f ? -value : value;
+ }
++#endif

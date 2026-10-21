@@ -108,8 +108,11 @@ cxxrt=("$sdk/target/lib/libc++.a" "$sdk/target/lib/libc++abi.a" "$sdk/target/lib
 # libc names no module a title loads exports, which the libraries linked in
 # call: ps5/src/shims.c answers each as ps5dl_<name>, kept local like the
 # recipe's own bound names
-shims=(isatty getresuid getresgid dl_iterate_phdr fchown fork vfork setsid pathconf getnameinfo gai_strerror lstat tmpfile clock_gettime)
-{ printf '{\n    local:\n'; printf '        %s;\n' "${shims[@]}"; printf '};\n'; } > "$work/link/shims-local.map"
+shims=(isatty getresuid getresgid dl_iterate_phdr fchown chown lchown linkat chroot fork vfork setsid setpgid pathconf
+    getnameinfo gai_strerror lstat tmpfile clock_gettime)
+# (and the game's rand and srand, the PS2's generator: libc's stubs define the same names, so lld
+# would export them, and ps5-native-tool cannot publish exports)
+{ printf '{\n    local:\n'; printf '        %s;\n' "${shims[@]}" rand srand; printf '};\n'; } > "$work/link/shims-local.map"
 for name in "${shims[@]}"; do
     radv_link_flags+=("--defsym=$name=ps5dl_$name")
 done

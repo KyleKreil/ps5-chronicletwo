@@ -19,7 +19,10 @@
 # SPDX-License-Identifier: MIT
 FROM --platform=linux/amd64 archlinux:latest
 
-RUN pacman -Syu --noconfirm --needed \
+# (DisableSandbox: pacman's download sandbox uses seccomp, which x86-64 emulation on Apple Silicon
+# does not have: "error restricting syscalls via seccomp: 22")
+RUN sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf \
+    && pacman -Syu --noconfirm --needed \
         base-devel clang llvm lld libclc spirv-llvm-translator spirv-headers \
         python python-pip python-mako python-markupsafe python-ply python-packaging python-yaml \
         git curl wget unzip tar rsync pkgconf cmake ninja meson glslang nasm ccache bison flex \

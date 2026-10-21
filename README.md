@@ -63,8 +63,8 @@ flowchart TD
 | Console layer, build scripts, patches | ✅ Written |
 | Patches apply to upstream `d51e74b` | ✅ Checked |
 | Host unit tests (`ps5/tests/run.sh`) | ✅ Passing |
-| Configure and compile against the PS5 SDK | ⏳ Not yet run |
-| Link into `eboot.bin` | ⏳ Not yet run |
+| Configure and compile against the PS5 SDK | ✅ Builds |
+| Link into `eboot.bin` | ✅ Links and signs |
 | Boots on a console | ⏳ Not yet tried |
 | Goal: title screen | 🎯 |
 
@@ -198,6 +198,7 @@ Host tests for the console layer's pure logic: `bash ps5/tests/run.sh`
 ```text
 ps5/
   cmake/ps5-game.cmake    what the console adds to upstream's CMake (SDL3, Vulkan, Rust target, link)
+  cpptrace/               a stand-in for cpptrace, which does not build for the console
   docker/                 the build environment (Dockerfile, entry point)
   patches/                chronicletwo.patch, kazarov.patch, sdl.patch
   rust/                   Cargo config, compiler wrappers, libc compatibility for Rust's std

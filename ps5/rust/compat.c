@@ -11,6 +11,7 @@
 // fstatat and readdir to ps5rs_<name> inside the Rust archive alone (llvm-objcopy --redefine-sym).
 
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <pthread_np.h>
@@ -133,4 +134,50 @@ struct dirent12 *ps5rs_readdir(DIR *dir) {
     memcpy(out.d_name, d->d_name, d->d_namlen);
     out.d_name[d->d_namlen] = '\0';
     return &out;
+}
+
+// ── Processes, pipes and peers ─────────────────────────────────────────────
+//
+// Calls std makes for Command, UnixStream::peer_cred and fs::mkfifo, which kazarov_core never
+// uses on the console. No Sony library has them; each fails as the console would.
+
+int getpeereid(int fd, uid_t *uid, gid_t *gid) {
+    (void)fd, (void)uid, (void)gid;
+    errno = ENOSYS;
+    return -1;
+}
+
+int killpg(pid_t group, int signal) {
+    (void)group, (void)signal;
+    errno = ENOSYS;
+    return -1;
+}
+
+int mkfifo(const char *path, mode_t mode) {
+    (void)path, (void)mode;
+    errno = ENOSYS;
+    return -1;
+}
+
+int pipe2(int fds[2], int flags) {
+    (void)fds, (void)flags;
+    errno = ENOSYS;
+    return -1;
+}
+
+int setgid(gid_t gid) {
+    (void)gid;
+    errno = ENOSYS;
+    return -1;
+}
+
+// Weak in std (Command::current_dir), but ps5-native-tool takes no import that no stub defines
+int posix_spawn_file_actions_addchdir(void *actions, const char *path) {
+    (void)actions, (void)path;
+    return ENOSYS;
+}
+
+int posix_spawn_file_actions_addchdir_np(void *actions, const char *path) {
+    (void)actions, (void)path;
+    return ENOSYS;
 }

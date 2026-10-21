@@ -53,6 +53,45 @@ ps5dl_fchown(int fd, unsigned owner, unsigned group)
    return 0;
 }
 
+int
+ps5dl_chown(const char *path, unsigned owner, unsigned group)
+{
+   (void)path;
+   (void)owner;
+   (void)group;
+   return 0;
+}
+
+int
+ps5dl_lchown(const char *path, unsigned owner, unsigned group)
+{
+   (void)path;
+   (void)owner;
+   (void)group;
+   return 0;
+}
+
+/* No hard links (Rust's fs::hard_link), and no root but /app0's. */
+int
+ps5dl_linkat(int from_dir, const char *from, int to_dir, const char *to, int flags)
+{
+   (void)from_dir;
+   (void)from;
+   (void)to_dir;
+   (void)to;
+   (void)flags;
+   errno = ENOSYS;
+   return -1;
+}
+
+int
+ps5dl_chroot(const char *path)
+{
+   (void)path;
+   errno = ENOSYS;
+   return -1;
+}
+
 /* A title is one process: nothing can be started from it (SDL's process API,
  * Borealis's "restart" and "open a URL"). */
 int
@@ -72,6 +111,15 @@ ps5dl_vfork(void)
 int
 ps5dl_setsid(void)
 {
+   errno = ENOSYS;
+   return -1;
+}
+
+int
+ps5dl_setpgid(int pid, int group)
+{
+   (void)pid;
+   (void)group;
    errno = ENOSYS;
    return -1;
 }
@@ -241,4 +289,49 @@ ps5dl_clock_gettime(int clock, struct timespec *out)
    out->tv_sec = (time_t)(ns / 1000000000ull);
    out->tv_nsec = (long)(ns % 1000000000ull);
    return 0;
+}
+
+/*
+ * The port's logger (quill) on FreeBSD. The SDK has no stub for these at all, so they are defined
+ * here outright instead of being bound by link-title.sh.
+ */
+#include <pthread.h>
+#include <stddef.h>
+#include <time.h>
+
+/* Thread names are only shown in log lines: none */
+void
+pthread_get_name_np(pthread_t thread, char *name, size_t size)
+{
+   (void)thread;
+   if (size)
+      name[0] = '\0';
+}
+
+/* Any number that differs between threads will do for the log */
+int
+thr_self(long *id)
+{
+   *id = (long)(uintptr_t)pthread_self();
+   return 0;
+}
+
+/* mktime without the time zone (quill's daily rotation) */
+time_t
+timegm(struct tm *tm)
+{
+   /* days from 1970-01-01 to tm's date, in the proleptic Gregorian calendar */
+   long long year = tm->tm_year + 1900LL + tm->tm_mon / 12;
+   int month = tm->tm_mon % 12;
+   if (month < 0) {
+      month += 12;
+      year--;
+   }
+   const long long y = month < 2 ? year - 1 : year;
+   const long long era = (y >= 0 ? y : y - 399) / 400;
+   const long long yoe = y - era * 400;
+   const long long doy = (153 * (month + (month < 2 ? 10 : -2)) + 2) / 5 + tm->tm_mday - 1;
+   const long long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+   const long long days = era * 146097 + doe - 719468;
+   return (time_t)(days * 86400 + tm->tm_hour * 3600LL + tm->tm_min * 60LL + tm->tm_sec);
 }

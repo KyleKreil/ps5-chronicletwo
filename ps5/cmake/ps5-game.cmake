@@ -33,10 +33,9 @@ set(CT_ENABLE_TRACY OFF CACHE BOOL "" FORCE)
 set(CT_LTO off CACHE STRING "" FORCE)
 set(CT_X86_64_LEVEL znver2 CACHE STRING "" FORCE)
 set(CT_SYMBOLS off CACHE STRING "" FORCE)
-# cpptrace without unwinder, symboliser or demangler: crash frames come from klog (ps5/tools/run.sh)
-set(CPPTRACE_UNWIND_WITH_NOTHING ON CACHE BOOL "" FORCE)
-set(CPPTRACE_GET_SYMBOLS_WITH_NOTHING ON CACHE BOOL "" FORCE)
-set(CPPTRACE_DEMANGLE_WITH_NOTHING ON CACHE BOOL "" FORCE)
+# cpptrace does not build for the console: ps5/cpptrace stands in for it (crash frames come from klog,
+# ps5/tools/run.sh)
+set(FETCHCONTENT_SOURCE_DIR_CPPTRACE ${ps5}/cpptrace CACHE PATH "" FORCE)
 
 # No C++ modules in the port: no scan for them either. (CMake's scan runs clang-scan-deps on the
 # compile line, without the SDK compiler's sysroot and include paths, and finds no header.)
@@ -58,7 +57,9 @@ set(CMAKE_CXX_COMPILER_LAUNCHER sh ${ps5}/tools/cc-init-array.sh)
 set(radv_include ${PS5_VULKAN_DIR}/.deps/native/radv-release/include)
 add_library(Vulkan::Vulkan INTERFACE IMPORTED GLOBAL)
 target_include_directories(Vulkan::Vulkan INTERFACE ${radv_include} ${VOLK_DIR})
-target_compile_definitions(Vulkan::Vulkan INTERFACE VK_NO_PROTOTYPES)
+# (VK_ENABLE_BETA_EXTENSIONS: Kazarov's gfx/requirements.hpp defines it before it includes Vulkan,
+# but the forced volk.h includes Vulkan first)
+target_compile_definitions(Vulkan::Vulkan INTERFACE VK_NO_PROTOTYPES VK_ENABLE_BETA_EXTENSIONS)
 target_compile_options(Vulkan::Vulkan INTERFACE "SHELL:-include ${VOLK_DIR}/volk.h")
 set(Vulkan_FOUND TRUE)
 

@@ -1,18 +1,21 @@
 # Chronicle Two for the PlayStation 5 - Cargo settings for the console, after rlx-ps5's recipe.
 # ps5/tools/setup-source.sh copies this to vendor/ChronicleTwo/tools/kazarov/.cargo/config.toml;
-# relative paths are from tools/kazarov (Cargo's config-relative paths), three levels below the root.
+# relative paths are from tools/kazarov (Cargo's config-relative paths), four levels below the root.
 #
 # Rust's FreeBSD target is how the payload SDK presents the console (FreeBSD 11 on a Zen 2). std is
 # rebuilt (CARGO_UNSTABLE_BUILD_STD, set by ps5/tools/build.sh) with emulated TLS, which the SDK's
 # -femulated-tls code expects.
 [target.x86_64-unknown-freebsd]
-linker = "../../../ps5/rust/ps5-cc"
+linker = "../../../../ps5/rust/ps5-cc"
 rustflags = ["-C", "target-cpu=znver2", "-Z", "tls-model=emulated"]
 
+# The compilers by the names cc-rs looks at first, forced: Corrosion sets these three to the SDK's
+# compilers themselves, and without the shims cc-rs's --target=x86_64-unknown-freebsd displaces
+# prospero-clang's own target (cxx's cxx.cc: "unknown type name 'ldiv_t'").
 [env]
-CC_x86_64_unknown_freebsd = { value = "../../../ps5/rust/ps5-cc", relative = true }
-CXX_x86_64_unknown_freebsd = { value = "../../../ps5/rust/ps5-cxx", relative = true }
-AR_x86_64_unknown_freebsd = { value = "../../../ps5/rust/ps5-ar", relative = true }
+"CC_x86_64-unknown-freebsd" = { value = "../../../../ps5/rust/ps5-cc", relative = true, force = true }
+"CXX_x86_64-unknown-freebsd" = { value = "../../../../ps5/rust/ps5-cxx", relative = true, force = true }
+"AR_x86_64-unknown-freebsd" = { value = "../../../../ps5/rust/ps5-ar", relative = true, force = true }
 # zstd's trace hooks are weak imports no Sony library provides (rlx-ps5)
 CFLAGS_x86_64_unknown_freebsd = "-DZSTD_TRACE=0 -march=znver2"
 CXXFLAGS_x86_64_unknown_freebsd = "-march=znver2"

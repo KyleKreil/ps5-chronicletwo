@@ -41,6 +41,21 @@ index fc9e9c7..154d0c1 100644
  # Keep the build's seed separate from a completed extraction in the build directory.
  set(KZ_GAMEPLAY_ARCHIVE "${CMAKE_BINARY_DIR}/assets/data.zip")
  corrosion_set_env_vars(kazarov_core "KAZAROV_GAMEPLAY_ARCHIVE=${KZ_GAMEPLAY_ARCHIVE}")
+diff --git a/include/gfx/context.hpp b/include/gfx/context.hpp
+index 695d6f4..c6b9ccc 100644
+--- a/include/gfx/context.hpp
++++ b/include/gfx/context.hpp
+@@ -412,7 +412,9 @@ struct ThreadFlags {
+     uint32_t interpolation_tint = 0;
+ };
+ 
+-extern thread_local ThreadFlags tls;
++// constinit: users then read it directly, with no weak reference to an initialiser that is never
++// emitted (_ZTH..., which the PS5's packaging cannot resolve)
++extern thread_local constinit ThreadFlags tls;
+ 
+ // thread.cpp
+ // Runs fn on the device thread: inline when the caller is one, else queued to the worker and waited for.
 diff --git a/src/cpp/gfx/renderer.cpp b/src/cpp/gfx/renderer.cpp
 index ef93e92..bc1d3fd 100644
 --- a/src/cpp/gfx/renderer.cpp
@@ -66,6 +81,49 @@ index ef93e92..bc1d3fd 100644
  #ifdef __ANDROID__
      LoadCoreDeviceCommands(g.device);
  #endif
+diff --git a/src/cpp/gfx/thread.cpp b/src/cpp/gfx/thread.cpp
+index c95f0a0..bbb4337 100644
+--- a/src/cpp/gfx/thread.cpp
++++ b/src/cpp/gfx/thread.cpp
+@@ -19,7 +19,7 @@ namespace gfx {
+ 
+ namespace detail {
+ 
+-thread_local ThreadFlags tls;
++thread_local constinit ThreadFlags tls;
+ 
+ namespace {
+ 
+diff --git a/src/cpp/platform/input.cpp b/src/cpp/platform/input.cpp
+index 512b068..ed65aaa 100644
+--- a/src/cpp/platform/input.cpp
++++ b/src/cpp/platform/input.cpp
+@@ -250,8 +250,8 @@ bool ParseSource(std::string_view name, ActionKind kind, Source &source) {
+         std::size_t star = text.find('*');
+         if (star != std::string_view::npos) {
+             std::string_view factor = Trim(text.substr(star + 1));
+-#ifdef __ANDROID__
+-            // Android's libc++ has no floating-point from_chars.
++#if defined(__ANDROID__) || defined(__PROSPERO__)
++            // Android's libc++ has no floating-point from_chars, nor the PS5 SDK's (LLVM 18).
+             std::string factor_text(factor);
+             char       *end = nullptr;
+             scale = std::strtof(factor_text.c_str(), &end);
+diff --git a/src/cpp/platform/input_script.cpp b/src/cpp/platform/input_script.cpp
+index 8fed971..6857fcb 100644
+--- a/src/cpp/platform/input_script.cpp
++++ b/src/cpp/platform/input_script.cpp
+@@ -48,8 +48,8 @@ InputPadState Released() {
+     return state;
+ }
+ 
+-// Android's libc++ has no floating-point std::from_chars.
+-#ifdef __ANDROID__
++// Android's libc++ has no floating-point std::from_chars, nor the PS5 SDK's (LLVM 18).
++#if defined(__ANDROID__) || defined(__PROSPERO__)
+ constexpr bool kFloatFromChars = false;
+ #else
+ constexpr bool kFloatFromChars = true;
 diff --git a/src/cpp/platform/paths.cpp b/src/cpp/platform/paths.cpp
 index 2c13164..96842ec 100644
 --- a/src/cpp/platform/paths.cpp
