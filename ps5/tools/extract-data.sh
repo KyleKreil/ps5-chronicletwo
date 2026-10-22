@@ -32,6 +32,8 @@ ninja -C "$host" dc2data
 dc2data=$(find "$host" -name dc2data -type f -perm -u+x | head -1)
 [[ -n $dc2data ]] || { echo "extract-data.sh: no dc2data in $host" >&2; exit 1; }
 mkdir -p "$root/run"
-"$dc2data" extract "$iso" "$root/run"
-"$dc2data" check "$root/run"
+# dc2data takes <game-root>/data and writes data.zip and data.json into the game root, run/ (as
+# DC2_DATA=/app0/data makes /app0 the root on the console: ps5/src/startup.c)
+"$dc2data" extract "$iso" "$root/run/data"
+"$dc2data" check "$root/run/data"
 echo "==> $root/run: ready for python3 ps5/tools/console-files.py data"
