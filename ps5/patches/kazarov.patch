@@ -164,3 +164,31 @@ index 7ebcac5..7f203e6 100644
  }
  
  fn bridge_smoke(value: &str) -> Result<String, core::CoreError> {
+diff --git a/tests/test_kz_ffmpeg.py b/tests/test_kz_ffmpeg.py
+index ffe33b4..36890d1 100644
+--- a/tests/test_kz_ffmpeg.py
++++ b/tests/test_kz_ffmpeg.py
+@@ -33,7 +33,7 @@ FLAGS = [
+     '--enable-decoder=mpeg2video,h264,alac,aac,pcm_s16le',
+     '--enable-parser=mpegvideo,h264,aac',
+     '--enable-encoder=alac',
+-    '--enable-demuxer=mpegps,mov,wav',
++    '--enable-demuxer=mpegps,mpegvideo,mov,wav',
+     '--enable-muxer=mp4',
+     '--enable-protocol=file',
+     '--enable-filter=aresample,aformat,anull,abuffer,abuffersink',
+diff --git a/tools/ffmpeg/kz-ffmpeg b/tools/ffmpeg/kz-ffmpeg
+index e4a9867..7419280 100644
+--- a/tools/ffmpeg/kz-ffmpeg
++++ b/tools/ffmpeg/kz-ffmpeg
+@@ -44,7 +44,9 @@ CONFIGURE_FLAGS = [
+     '--enable-decoder=mpeg2video,h264,alac,aac,pcm_s16le',
+     '--enable-parser=mpegvideo,h264,aac',
+     '--enable-encoder=alac',
+-    '--enable-demuxer=mpegps,mov,wav',
++    # mpegvideo: a .pss has no program stream map, so mpegps only probes its video stream, and
++    # only the mpegvideo demuxer recognises MPEG-2 there (else: "unknown codec", mux EINVAL)
++    '--enable-demuxer=mpegps,mpegvideo,mov,wav',
+     '--enable-muxer=mp4',
+     '--enable-protocol=file',
+     '--enable-filter=aresample,aformat,anull,abuffer,abuffersink',

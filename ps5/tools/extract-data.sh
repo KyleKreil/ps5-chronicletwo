@@ -22,7 +22,12 @@ ffmpeg="$root/.deps/ffmpeg-host"
 
 # upstream as it is: the host build needs none of the console's patches, but takes them harmlessly
 bash "$root/ps5/tools/setup-source.sh"
-[[ -f $ffmpeg/include/libavcodec/avcodec.h ]] || python3 "$ct/tools/kazarov/scripts/build/kz-ffmpeg" --out "$ffmpeg"
+# (built again when it lacks the mpegvideo demuxer kazarov.patch adds, which .pss movies need)
+if [[ ! -f $ffmpeg/.mpegvideo ]]; then
+    rm -rf "$ffmpeg"
+    python3 "$ct/tools/kazarov/scripts/build/kz-ffmpeg" --out "$ffmpeg"
+    touch "$ffmpeg/.mpegvideo"
+fi
 if [[ ! -f $host/build.ninja ]]; then
     cmake -S "$ct" -B "$host" -G Ninja -DPLATFORM=PC -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_CXX_COMPILER="${CXX:-clang++}" -DCT_BUILD_TESTS=OFF -DCT_ENABLE_TRACY=OFF \
