@@ -32,6 +32,56 @@ index dc391176..2d8136c2 100644
  #elifdef __aarch64__
      static constexpr const char *kNames[31] = {"x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10",
                                                 "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19", "x20",
+diff --git a/port/src/main.cpp b/port/src/main.cpp
+index d9bc1006..fbf7d13c 100644
+--- a/port/src/main.cpp
++++ b/port/src/main.cpp
+@@ -38,6 +38,12 @@
+ #include "sound_port.hpp"
+ #include "test_hooks.hpp"
+ 
++#ifdef __PROSPERO__
++// The console's start-up stages (ps5/src/stage.c): each step towards the GPU can be the last
++extern "C" void ps5_stage(const char *name);
++extern "C" int  ps5_stage_is(const char *name);
++#endif
++
+ int VSyncCallBack(int field);
+ 
+ namespace {
+@@ -361,6 +367,9 @@ int Run(int argc, const char **argv) {
+     if (!DataReadPrepareScriptTiming(options.headless)) {
+         return kExitScriptTiming;
+     }
++#ifdef __PROSPERO__
++    ps5_stage("data");
++#endif
+     const HostSettings &settings = SettingsGet();
+     const bool          offscreen = options.offscreen || (options.headless && !gfx::HeadlessSurfaceAvailable());
+ 
+@@ -374,6 +383,9 @@ int Run(int argc, const char **argv) {
+     // A scripted run takes no live input: no devices open, no window input events and no mouse capture.
+     InputInitForRun(options.headless || !options.input.empty());
+     InputScriptInstall(std::move(input_script));
++#ifdef __PROSPERO__
++    ps5_stage("window");
++#endif
+ 
+     gfx::RendererConfig renderer;
+     renderer.app_name = "Dark Chronicle";
+@@ -419,6 +431,12 @@ int Run(int argc, const char **argv) {
+     if (crash_test) {
+         CrashTestArm(*crash_test, CrashTestWhen::FirstFrame);
+     }
++#ifdef __PROSPERO__
++    // The frame stage: the game exits after its first frame, through ps5_stage_exit
++    if (ps5_stage_is("frame")) {
++        mgPortExitAfterFrames(1, {});
++    }
++#endif
+     CT_PROFILE_THREAD("Game / host");
+     MainLoop();
+ 
 diff --git a/port/src/runtime.cpp b/port/src/runtime.cpp
 index b0c366b0..e2947997 100644
 --- a/port/src/runtime.cpp

@@ -9,7 +9,8 @@
  *   /app0/userdata/                    saves/, config, logs
  *   /app0/env.txt                      optional NAME=value lines (DC2_JUMP, DC2_LOG, DC2_FAST_LOAD, ...)
  *
- * It also points volk at RADV before anything calls Vulkan.
+ * It also points volk at RADV before anything calls Vulkan, once the boot stage is passed
+ * (stage.c: by default the title stops there, before anything reaches the driver).
  *
  * SPDX-License-Identifier: MIT
  */
@@ -22,6 +23,7 @@
 
 #include "env_file.h"
 #include "platform.h"
+#include "stage.h"
 #include "volk.h"
 
 /* RADV, linked into the title: its one export (PS5_Vulkan/radv/radv_smoke.c) */
@@ -48,9 +50,6 @@ __attribute__((constructor)) static void
 ps5_startup(void)
 {
    platform_init(PS5_TITLE_NAME);
-   /* Every vk* in the game is a volk pointer: the global commands from here, the instance's and the
-    * device's once the renderer has them (kazarov.patch, src/cpp/gfx/renderer.cpp) */
-   volkInitializeCustom(vk_icdGetInstanceProcAddr);
    mkdir("/app0/userdata", 0777);
    mkdir("/app0/userdata/saves", 0777);
    set("HOME", "/app0/userdata", 1);
@@ -65,4 +64,13 @@ ps5_startup(void)
       env_file_apply(file, set_from_file, NULL);
       fclose(file);
    }
+
+   /* The game's own exit() calls (an error, --frames) close the title as the shell expects.
+    * Registered first, so it runs last, after the game's handlers. */
+   atexit(ps5_stage_exit);
+   ps5_stage("boot");
+
+   /* Every vk* in the game is a volk pointer: the global commands from here, the instance's and the
+    * device's once the renderer has them (kazarov.patch, src/cpp/gfx/renderer.cpp) */
+   volkInitializeCustom(vk_icdGetInstanceProcAddr);
 }

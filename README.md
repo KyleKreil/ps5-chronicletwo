@@ -65,7 +65,7 @@ flowchart TD
 | Host unit tests (`ps5/tests/run.sh`) | ✅ Passing |
 | Configure and compile against the PS5 SDK | ✅ Builds |
 | Link into `eboot.bin` | ✅ Links and signs |
-| Boots on a console | ⏳ Not yet tried |
+| Boots on a console | ⏳ In progress: [start-up stages](#start-up-stages) |
 | Goal: title screen | 🎯 |
 
 Upstream's PC port is itself a work in progress: it supports the opening sections of the game, not a
@@ -116,7 +116,7 @@ On Arch or CachyOS, put the PS5 stack beside this repository:
 ~/ps5/
   PS5_PayloadSDK/     https://github.com/mihawk-99/PS5_PayloadSDK
   PS5_Mesa/           https://github.com/mihawk-99/PS5_Mesa
-  PS5_Vulkan/         https://github.com/mihawk-99/PS5_Vulkan   (at f410e67)
+  PS5_Vulkan/         https://github.com/mihawk-99/PS5_Vulkan   (at 252bf91)
   ps5-chronicletwo/   this repository
 ```
 
@@ -162,6 +162,24 @@ On the console, the app folder ends up like this:
   env.txt                             optional: NAME=value lines, e.g. DC2_LOG=debug
 ```
 
+### Start-up stages
+
+The title stops cleanly after one stage of its start-up, the one `env.txt` names with
+`PS5_STAGE=<stage>`. Without it, the title stops after `boot`, so a launch with nothing set never
+reaches the GPU.
+
+| `PS5_STAGE=` | Runs up to | GPU |
+| --- | --- | --- |
+| `boot` (default) | the start-up: klog, `userdata/` | no |
+| `data` | `data.zip` and `data.json` opened and checked | no |
+| `window` | SDL's window and the pad | no |
+| `vulkan` | RADV's instance and device, before any GPU work | device only |
+| `frame` | the first frame | yes |
+| `full` | the game | yes |
+
+Each stage reached is a line in the console log and in `userdata/stage.log`, which is written
+straight to disk.
+
 ## Working on the port
 
 Upstream is pinned as a submodule and never forked. The console's changes to it live in two patch files:
@@ -189,7 +207,7 @@ Host tests for the console layer's pure logic: `bash ps5/tests/run.sh`
 | Configure fails | `build/game/configure.log`. Inside Docker it is at `/ps5/build/game/configure.log`, in the `ps5-chronicletwo-build` volume. |
 | `imports that no module a title loads exports: …` | Each name needs a stub in `ps5/src/shims.c` and an entry in the `shims=(…)` list in `ps5/tools/link-title.sh`. |
 | `<header> not found`, or Linux-only code | Add an `#elif defined(__PROSPERO__)` branch in `vendor/`, then run `setup-source.sh --save`. |
-| The app opens and closes immediately | The game data is missing or incomplete. Check `data.json` and `data.zip` in the app folder. |
+| The app opens and closes immediately | Expected without `PS5_STAGE`: it stops after `boot` ([Start-up stages](#start-up-stages)). Otherwise `userdata/stage.log` shows the last stage reached; at `data`, check `data.json` and `data.zip` in the app folder. |
 | The renderer lists missing Vulkan features | It names each one. Relax those requirements in `kazarov.patch` (`src/cpp/gfx/requirements.cpp`). |
 | It hangs at start-up | A thread may never have been created, because thread stacks use the console's small memory budget. Use smaller stacks. |
 

@@ -37,7 +37,9 @@ RUN rustup toolchain install nightly --profile minimal --component rust-src \
 
 # The PS5 stack. PS5_PayloadSDK and PS5_Mesa are full clones: setup-sdk.sh and build-radv.sh
 # export pinned revisions from them with git archive.
-ARG PS5_VULKAN_REVISION=f410e67a0241b3e8edcdbcd2a9b285dfc4a412ed
+# 252bf91 (PS5 Mesa 47e9eb6), not f410e67: f410e67 only moves to a newer Mesa for fragment shader
+# barycentrics, which the game does not use, and radv-link.sh is the same in both.
+ARG PS5_VULKAN_REVISION=252bf912a745e3566a93b69b098bdc8ec4048837
 WORKDIR /ps5
 RUN git clone https://github.com/mihawk-99/PS5_PayloadSDK \
     && git clone https://github.com/mihawk-99/PS5_Mesa \

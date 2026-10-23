@@ -117,13 +117,22 @@ for name in "${shims[@]}"; do
     radv_link_flags+=("--defsym=$name=ps5dl_$name")
 done
 radv_link_flags+=(--version-script "$work/link/shims-local.map")
+# (--trace-symbol: which archive gives the emulated TLS; a host build of compiler-rt's emutls has
+# the wrong pthread sizes for the console)
 "$sdk/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr "${radv_link_flags[@]}" \
+    --trace-symbol=__emutls_get_address \
     --version-script "$native/app-symbols.map" --exclude-libs=ALL \
     -e _start -o "$work/link/llvm-pie.elf" \
     "$work/link/obj/app_crt.o" --start-group "${objects[@]}" "${experimental[@]}" "${cxxrt[@]}" --end-group \
     "$work/link/stubs/libSceAgc.so" "$work/link/stubs/libSceAgcDriver.so" \
     "${radv_link_inputs[@]}" \
     --as-needed "$sdk"/target/lib/*.so
+# PLT imports: ps5-native-tool at PS5_Vulkan 252bf91 writes .got, not .got.plt, as DT_PLTGOT, which
+# can bind imports wrongly. Reported, not refused.
+readelf="$sdk/bin/llvm-readelf"
+[[ -x $readelf ]] || readelf=llvm-readelf
+echo "link-title.sh: PLT relocations: $("$readelf" -d "$work/link/llvm-pie.elf" |
+    awk '/PLTRELSZ/ { print $3; found = 1 } END { if (!found) print "none" }')"
 # A title whose localeconv is still the console's reads every glTF fraction as 0
 # (black materials, models scaled to nothing): refuse it here, not on the console
 if $platform_has_localeconv &&

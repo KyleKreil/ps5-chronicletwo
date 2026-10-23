@@ -64,9 +64,9 @@ target_compile_options(Vulkan::Vulkan INTERFACE "SHELL:-include ${VOLK_DIR}/volk
 set(Vulkan_FOUND TRUE)
 
 # The console layer: klog, the pad, audio out, the libc names a title cannot import, the start-up
-# (environment, volk) and the libc functions Rust's std imports
+# (environment, stages, volk) and the libc functions Rust's std imports
 add_library(ps5_platform STATIC ${ps5}/src/platform.c ${ps5}/src/shims.c ${ps5}/src/startup.c
-    ${ps5}/src/env_file.c ${ps5}/src/volk_ps5.c ${ps5}/rust/compat.c)
+    ${ps5}/src/stage.c ${ps5}/src/env_file.c ${ps5}/src/volk_ps5.c ${ps5}/rust/compat.c)
 target_include_directories(ps5_platform PUBLIC ${ps5}/src)
 target_include_directories(ps5_platform PRIVATE ${SDL_DIR}/include ${radv_include} ${VOLK_DIR})
 target_compile_definitions(ps5_platform PRIVATE VK_NO_PROTOTYPES)
