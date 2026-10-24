@@ -173,6 +173,115 @@ index 2c13164..96842ec 100644
  #elif defined(__linux__)
      fs::path self = fs::read_symlink("/proc/self/exe", error);
      if (!error) {
+diff --git a/src/cpp/sce/eekernel_threads.cpp b/src/cpp/sce/eekernel_threads.cpp
+index ebdecfe..31a6bda 100644
+--- a/src/cpp/sce/eekernel_threads.cpp
++++ b/src/cpp/sce/eekernel_threads.cpp
+@@ -5,6 +5,7 @@
+ #include <eekernel.h>
+ 
+ #include <cstddef>
++#include <cstdint>
+ #include <cstdlib>
+ #include <deque>
+ #include <format>
+@@ -28,6 +29,39 @@ void *CreateFiber(std::size_t stack_size, void (*start)(void *), void *parameter
+ void  SwitchToFiber(void *fiber);
+ void  DeleteFiber(void *fiber);
+ }
++#elif defined(__PROSPERO__)
++// The console's fiber switch, not ucontext (Context below says why)
++extern "C" void kz_ps5_fiber_switch(void **save, void *resume);
++asm(R"(
++    .text
++    .p2align 4
++    .globl kz_ps5_fiber_switch
++    .hidden kz_ps5_fiber_switch
++    .type kz_ps5_fiber_switch, @function
++kz_ps5_fiber_switch:
++    pushq %rbp
++    pushq %rbx
++    pushq %r12
++    pushq %r13
++    pushq %r14
++    pushq %r15
++    subq $8, %rsp
++    stmxcsr (%rsp)
++    fnstcw 4(%rsp)
++    movq %rsp, (%rdi)
++    movq %rsi, %rsp
++    ldmxcsr (%rsp)
++    fldcw 4(%rsp)
++    addq $8, %rsp
++    popq %r15
++    popq %r14
++    popq %r13
++    popq %r12
++    popq %rbx
++    popq %rbp
++    ret
++    .size kz_ps5_fiber_switch, .-kz_ps5_fiber_switch
++)");
+ #else
+ #include <ucontext.h>
+ #endif
+@@ -81,6 +115,56 @@ void ContextDestroy(Context &c) {
+     }
+ }
+ 
++#elif defined(__PROSPERO__)
++
++// The console's getcontext and swapcontext are kernel calls that write a whole ucontext_t, the
++// kernel's own, into an object sized by the SDK's header; a Thread is a heap block, and what the
++// kernel writes past it is the next block's header (dlmalloc then aborted, loading the title's
++// map). A fiber here is its stack and a stack pointer: the switch keeps the callee-saved registers
++// and the floating-point control words on the stack it leaves, and takes them from the one it
++// resumes (kz_ps5_fiber_switch, at the top).
++
++struct Context {
++    void *sp = nullptr;
++    void *stack = nullptr;
++};
++
++[[noreturn]] void FiberStart() {
++    RunEntry();
++    kz::Abort("eekernel", "a fiber's entry returned");
++}
++
++void ContextInitMain(Context &) {}
++
++// The new stack as the switch leaves one: the control words (MXCSR's and the x87's defaults), six
++// zeroed registers and FiberStart as the return address, placed so that FiberStart starts with the
++// stack aligned as a call would leave it, and a zero above it for a return address it never takes.
++void ContextCreate(Context &c) {
++    c.stack = std::malloc(kStackSize);
++    if (c.stack == nullptr) {
++        kz::Abort("eekernel", "out of memory for a thread stack");
++    }
++    auto *top = reinterpret_cast<std::uint64_t *>(
++        (reinterpret_cast<std::uintptr_t>(c.stack) + kStackSize) & ~static_cast<std::uintptr_t>(15));
++    std::uint64_t *sp = top - 9;
++    sp[0] = 0x1F80u | (std::uint64_t{0x037Fu} << 32);
++    for (int i = 1; i <= 6; i++) {
++        sp[i] = 0;
++    }
++    sp[7] = reinterpret_cast<std::uint64_t>(&FiberStart);
++    sp[8] = 0;
++    c.sp = sp;
++}
++
++void ContextSwitch(Context &prev, Context &next) {
++    kz_ps5_fiber_switch(&prev.sp, next.sp);
++}
++
++void ContextDestroy(Context &c) {
++    std::free(c.stack);
++    c.stack = nullptr;
++}
++
+ #else
+ 
+ struct Context {
 diff --git a/src/rust/lib.rs b/src/rust/lib.rs
 index 7ebcac5..eab6223 100644
 --- a/src/rust/lib.rs
