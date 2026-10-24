@@ -178,7 +178,9 @@ reaches the GPU.
 | `full` | the game | yes |
 
 Each stage reached is a line in the console log and in `userdata/stage.log`, which is written
-straight to disk.
+straight to disk, and so is each step between stages. Past `boot`, the title also logs its memory
+once a second (heap, free direct and flexible memory, last step) and closes itself after
+`PS5_DEADLINE` seconds: 8 by default, none with `PS5_STAGE=full` unless `PS5_DEADLINE` is set.
 
 ## Working on the port
 

@@ -69,6 +69,7 @@ ps5_startup(void)
     * Registered first, so it runs last, after the game's handlers. */
    atexit(ps5_stage_exit);
    ps5_stage("boot");
+   ps5_watch_start();
 
    /* Every vk* in the game is a volk pointer: the global commands from here, the instance's and the
     * device's once the renderer has them (kazarov.patch, src/cpp/gfx/renderer.cpp) */
