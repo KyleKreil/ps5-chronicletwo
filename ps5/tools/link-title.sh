@@ -179,6 +179,11 @@ mv "$work/eboot.elf.new" "$work/eboot.elf"
 # (the game's build tree may be on the VM's own disk)
 mkdir -p "$root/build"
 cp "$work/link/llvm-pie.elf" "$root/build/last-title.elf"
+# ... and its function names beside eboot.bin, which its own crash reports name frames from
+# (ps5/src/report.c): "<hex address> <name>", in address order
+"$sdk/bin/llvm-nm" --defined-only --numeric-sort --demangle "$work/link/llvm-pie.elf" |
+    awk '$2 ~ /^[TtWw]$/ { address = $1; $1 = ""; $2 = ""; sub(/^ +/, ""); print address " " $0 }' \
+    > "$app/symbols.txt"
 archive_revision=$(sed -n 's/^revision: //p' "$(dirname "$(dirname "$archive")")/PROVENANCE.txt" 2>/dev/null || true)
 printf '==> %s: %s (eboot.bin %s bytes; RADV %s)\n' "$title_id" "$app" \
     "$(stat -c %s "$app/eboot.bin")" "${archive_revision:0:11}"

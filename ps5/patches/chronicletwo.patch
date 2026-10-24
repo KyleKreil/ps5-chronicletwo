@@ -33,10 +33,10 @@ index dc391176..2d8136c2 100644
      static constexpr const char *kNames[31] = {"x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10",
                                                 "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19", "x20",
 diff --git a/port/src/main.cpp b/port/src/main.cpp
-index d9bc1006..0cc286bf 100644
+index d9bc1006..f0527707 100644
 --- a/port/src/main.cpp
 +++ b/port/src/main.cpp
-@@ -38,6 +38,16 @@
+@@ -38,6 +38,19 @@
  #include "sound_port.hpp"
  #include "test_hooks.hpp"
  
@@ -45,6 +45,9 @@ index d9bc1006..0cc286bf 100644
 +extern "C" void ps5_stage(const char *name);
 +extern "C" int  ps5_stage_is(const char *name);
 +extern "C" void ps5_mark(const char *name);
++// Crash reports that reach klog (ps5/src/report.c, terminate.cpp; kazarov.patch's Rust panic hook)
++extern "C" void ps5_report_install(void);
++extern "C" void kazarov_ps5_panic_hook(void);
 +#define PS5_MARK(name) ps5_mark(name)
 +#else
 +#define PS5_MARK(name) static_cast<void>(0)
@@ -53,7 +56,7 @@ index d9bc1006..0cc286bf 100644
  int VSyncCallBack(int field);
  
  namespace {
-@@ -306,16 +316,20 @@ void LogSessionHeader() {
+@@ -306,16 +319,24 @@ void LogSessionHeader() {
  }
  
  int Run(int argc, const char **argv) {
@@ -71,10 +74,14 @@ index d9bc1006..0cc286bf 100644
  
      CrashInit({.headless = options.headless || options.frames > 0 || !options.input.empty()});
 +    PS5_MARK("crash handler");
++#ifdef __PROSPERO__
++    ps5_report_install();
++    kazarov_ps5_panic_hook();
++#endif
      const char              *crash_test_text = options.crash_test ? options.crash_test : SettingsEnv("CRASH_TEST");
      std::optional<CrashTest> crash_test;
      if (crash_test_text && *crash_test_text && !(crash_test = CrashTestParse(crash_test_text))) {
-@@ -346,21 +360,30 @@ int Run(int argc, const char **argv) {
+@@ -346,21 +367,30 @@ int Run(int argc, const char **argv) {
              std::exit(kExitUsage);
          }
      }
@@ -105,7 +112,7 @@ index d9bc1006..0cc286bf 100644
      const HostSettings &settings = SettingsGet();
      const bool          offscreen = options.offscreen || (options.headless && !gfx::HeadlessSurfaceAvailable());
  
-@@ -374,6 +397,9 @@ int Run(int argc, const char **argv) {
+@@ -374,6 +404,9 @@ int Run(int argc, const char **argv) {
      // A scripted run takes no live input: no devices open, no window input events and no mouse capture.
      InputInitForRun(options.headless || !options.input.empty());
      InputScriptInstall(std::move(input_script));
@@ -115,7 +122,7 @@ index d9bc1006..0cc286bf 100644
  
      gfx::RendererConfig renderer;
      renderer.app_name = "Dark Chronicle";
-@@ -419,6 +445,12 @@ int Run(int argc, const char **argv) {
+@@ -419,6 +452,12 @@ int Run(int argc, const char **argv) {
      if (crash_test) {
          CrashTestArm(*crash_test, CrashTestWhen::FirstFrame);
      }
