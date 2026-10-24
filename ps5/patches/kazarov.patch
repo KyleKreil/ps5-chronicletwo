@@ -199,6 +199,32 @@ index 7ebcac5..7f203e6 100644
  }
  
  fn bridge_smoke(value: &str) -> Result<String, core::CoreError> {
+diff --git a/src/rust/zip_archive.rs b/src/rust/zip_archive.rs
+index 1ff4a76..cad6e73 100644
+--- a/src/rust/zip_archive.rs
++++ b/src/rust/zip_archive.rs
+@@ -149,6 +149,7 @@ struct Entry {
+ }
+ 
+ enum Backing {
++    #[cfg_attr(target_os = "freebsd", allow(dead_code))]
+     Mapped(memmap2::Mmap),
+     File(File),
+ }
+@@ -212,8 +213,13 @@ impl Archive {
+         let context = |error: CoreError| fail(format!("{}: {error}", path.display()));
+         let file = File::open(path).map_err(|e| context(e.into()))?;
+         let length = file.metadata().map_err(|e| context(e.into()))?.len();
++        // The PS5 (the FreeBSD target here) brings a mapped file wholly into wired memory as it
++        // is mapped: data.zip's gigabytes would starve the system. It reads instead.
++        #[cfg(target_os = "freebsd")]
++        let backing = Backing::File(file);
+         // SAFETY: archives are treated as immutable while open; concurrent truncation
+         // by another process is outside the supported contract.
++        #[cfg(not(target_os = "freebsd"))]
+         let backing = match unsafe { memmap2::Mmap::map(&file) } {
+             Ok(map) if map.len() as u64 == length => Backing::Mapped(map),
+             _ => Backing::File(file),
 diff --git a/tests/test_kz_ffmpeg.py b/tests/test_kz_ffmpeg.py
 index ffe33b4..36890d1 100644
 --- a/tests/test_kz_ffmpeg.py
