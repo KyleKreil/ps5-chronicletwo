@@ -129,6 +129,25 @@ index c95f0a0..bbb4337 100644
  
  namespace {
  
+diff --git a/src/cpp/platform/files.cpp b/src/cpp/platform/files.cpp
+index 6b638f8..8a9e56e 100644
+--- a/src/cpp/platform/files.cpp
++++ b/src/cpp/platform/files.cpp
+@@ -204,6 +204,14 @@ int RenameExclusive(const fs::path &temp, const fs::path &path) {
+     return static_cast<int>(syscall(SYS_renameat2, AT_FDCWD, temp.c_str(), AT_FDCWD, path.c_str(), kNoReplace));
+ #elif defined(__APPLE__)
+     return renamex_np(temp.c_str(), path.c_str(), RENAME_EXCL);
++#elif defined(__PROSPERO__)
++    // The console has no exclusive rename, and its title storage refuses link(), the fallback below
++    // (every new save slot failed). One process writes these files: a check before the rename does.
++    if (access(path.c_str(), F_OK) == 0) {
++        errno = EEXIST;
++        return -1;
++    }
++    return rename(temp.c_str(), path.c_str());
+ #else
+     errno = ENOSYS;
+     return -1;
 diff --git a/src/cpp/platform/input.cpp b/src/cpp/platform/input.cpp
 index 512b068..ed65aaa 100644
 --- a/src/cpp/platform/input.cpp
