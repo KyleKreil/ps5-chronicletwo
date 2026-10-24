@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Chronicle Two for the PlayStation 5 - upstream sources with the console's changes.
 #
-#   ps5/tools/setup-source.sh          apply ps5/patches/{chronicletwo,kazarov}.patch (idempotent)
+#   ps5/tools/setup-source.sh          apply ps5/patches/{chronicletwo,kazarov}.patch (idempotent;
+#                                      older patches still applied are replaced, see below)
 #   ps5/tools/setup-source.sh --save   write the current vendor/ changes back into the patches
 #
 # vendor/ChronicleTwo is upstream at a pinned revision, and tools/kazarov its own submodule. What the
@@ -21,6 +22,28 @@ if [[ ${1:-} == --save ]]; then
     echo "setup-source.sh: saved chronicletwo.patch ($(wc -l < "$root/ps5/patches/chronicletwo.patch") lines)," \
         "kazarov.patch ($(wc -l < "$root/ps5/patches/kazarov.patch") lines)" >&2
     exit 0
+fi
+
+# Whether a patch is applied already, or applies to the files as they are
+ready() {
+    local dir=$1 patch=$2
+    [[ -s $patch ]] || return 0
+    git -C "$dir" apply --reverse --check "$patch" 2>/dev/null || git -C "$dir" apply --check "$patch" 2>/dev/null
+}
+
+# A pull that brings changed patches finds the old ones applied: what vendor/ has is kept in
+# build/vendor-backup/, and vendor/ starts again from upstream at the pinned revision
+if ! ready "$ct" "$root/ps5/patches/chronicletwo.patch" || ! ready "$kz" "$root/ps5/patches/kazarov.patch"; then
+    backup="$root/build/vendor-backup"
+    stamp=$(date +%Y%m%d-%H%M%S)
+    mkdir -p "$backup"
+    git -C "$ct" diff --no-color -- . ':(exclude)tools/kazarov' > "$backup/chronicletwo-$stamp.patch"
+    git -C "$kz" diff --no-color -- . ':(exclude).cargo' > "$backup/kazarov-$stamp.patch"
+    echo "setup-source.sh: vendor/ has older changes; kept in build/vendor-backup/*-$stamp.patch," \
+        "starting again from upstream" >&2
+    git -C "$kz" checkout -q -- .
+    git -C "$ct" checkout -q -- .
+    git -C "$root" submodule update --init --recursive -q vendor/ChronicleTwo
 fi
 
 apply() {
