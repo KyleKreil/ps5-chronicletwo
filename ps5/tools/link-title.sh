@@ -117,13 +117,18 @@ for name in "${shims[@]}"; do
     radv_link_flags+=("--defsym=$name=ps5dl_$name")
 done
 radv_link_flags+=(--version-script "$work/link/shims-local.map")
-# (--trace-symbol: which archive gives the emulated TLS; a host build of compiler-rt's emutls has
-# the wrong pthread sizes for the console)
+# Emulated TLS from the SDK's own libc (its emutls.o, built for the console's pthread types), linked
+# as an object so that it comes first: otherwise the link takes __emutls_get_address from the host
+# clang's Linux compiler-rt, whose bookkeeping uses Linux's pthread sizes and overwrote the heap
+# (dlmalloc's own checks then aborted in tmalloc_small)
+mkdir -p "$work/link/emutls"
+(cd "$work/link/emutls" && "$sdk/bin/llvm-ar" x "$sdk/target/lib/libc.a" emutls.o)
+# (--trace-symbol: which file gives the emulated TLS, to confirm it is that one)
 "$sdk/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr "${radv_link_flags[@]}" \
     --trace-symbol=__emutls_get_address \
     --version-script "$native/app-symbols.map" --exclude-libs=ALL \
     -e _start -o "$work/link/llvm-pie.elf" \
-    "$work/link/obj/app_crt.o" --start-group "${objects[@]}" "${experimental[@]}" "${cxxrt[@]}" --end-group \
+    "$work/link/obj/app_crt.o" "$work/link/emutls/emutls.o" --start-group "${objects[@]}" "${experimental[@]}" "${cxxrt[@]}" --end-group \
     "$work/link/stubs/libSceAgc.so" "$work/link/stubs/libSceAgcDriver.so" \
     "${radv_link_inputs[@]}" \
     --as-needed "$sdk"/target/lib/*.so
