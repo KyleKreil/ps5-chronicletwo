@@ -244,5 +244,6 @@ LICENSES/                 licence texts of the code this repository includes
 - **[SDL](https://github.com/libsdl-org/SDL)**, **[volk](https://github.com/zeux/volk)**,
   **[FFmpeg](https://ffmpeg.org)** (LGPL build) and **[GNU libiconv](https://www.gnu.org/software/libiconv/)**.
 
-Each source file names its licence (MIT, Zlib, GPL-3.0-or-later, or MIT OR Apache-2.0), and the texts
+Each source file names its licence (MIT, Zlib, GPL-3.0-or-later, MIT OR Apache-2.0, or
+Apache-2.0 WITH LLVM-exception), and the texts
 are in [`LICENSES/`](LICENSES). Not affiliated with Sony, Level-5 or the ChronicleTwo project.
