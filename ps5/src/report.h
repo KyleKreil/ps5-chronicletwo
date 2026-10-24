@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-/* One line straight to klog and to /app0/userdata/stage.log: no pipe, no thread. */
+/* One line straight to klog and to /app0/userdata/crash.log: no pipe, no thread. */
 void ps5_report(const char *text);
 
 /* The caller's stack, a line a frame, named from /app0/symbols.txt. */
@@ -21,6 +21,10 @@ void ps5_report_signals(void);
 /* All of it: the signals, uncaught C++ exceptions (terminate.cpp). Called once the game's own
  * crash handler is in place, so these come first. */
 void ps5_report_install(void);
+
+/* The game's own exit() calls (an error, --frames) close the title as the shell expects: an exit() of
+ * its own the console reports as a crash. Registered with atexit by the start-up. */
+void ps5_exit(void);
 
 #ifdef __cplusplus
 }

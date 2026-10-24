@@ -2,15 +2,14 @@
  * Chronicle Two for the PlayStation 5 - what runs before the game's main.
  *
  * ChronicleTwo's main is upstream's (vendor/ChronicleTwo/port/src/main.cpp), so the console's
- * start-up is a constructor. A title sees /app0 (= /data/homebrew/PPSA99420) and nothing else of
+ * start-up is a constructor. A title sees /app0 (= /data/homebrew/PPSA99510) and nothing else of
  * /data. The game root is the parent of DC2_DATA (port/src/platform/firstrun.cpp), so:
  *
  *   /app0/data.zip, /app0/data.json   dc2data's extraction, made on your computer (ps5/tools/extract-data.sh)
  *   /app0/userdata/                    saves/, config, logs
  *   /app0/env.txt                      optional NAME=value lines (DC2_JUMP, DC2_LOG, DC2_FAST_LOAD, ...)
  *
- * It also points volk at RADV before anything calls Vulkan, once the boot stage is passed
- * (stage.c: by default the title stops there, before anything reaches the driver).
+ * It also points volk at RADV before anything calls Vulkan.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -23,7 +22,7 @@
 
 #include "env_file.h"
 #include "platform.h"
-#include "stage.h"
+#include "report.h"
 #include "volk.h"
 
 /* RADV, linked into the title: its one export (PS5_Vulkan/radv/radv_smoke.c) */
@@ -65,11 +64,8 @@ ps5_startup(void)
       fclose(file);
    }
 
-   /* The game's own exit() calls (an error, --frames) close the title as the shell expects.
-    * Registered first, so it runs last, after the game's handlers. */
-   atexit(ps5_stage_exit);
-   ps5_stage("boot");
-   ps5_watch_start();
+   /* Registered first, so it runs last, after the game's own handlers */
+   atexit(ps5_exit);
 
    /* Every vk* in the game is a volk pointer: the global commands from here, the instance's and the
     * device's once the renderer has them (kazarov.patch, src/cpp/gfx/renderer.cpp) */

@@ -57,22 +57,10 @@ index 695d6f4..c6b9ccc 100644
  // thread.cpp
  // Runs fn on the device thread: inline when the caller is one, else queued to the worker and waited for.
 diff --git a/src/cpp/gfx/renderer.cpp b/src/cpp/gfx/renderer.cpp
-index ef93e92..ce5e028 100644
+index ef93e92..092fc1f 100644
 --- a/src/cpp/gfx/renderer.cpp
 +++ b/src/cpp/gfx/renderer.cpp
-@@ -21,6 +21,11 @@
- #include "gfx/profile.hpp"
- #include "kazarov/log.hpp"
- 
-+#ifdef __PROSPERO__
-+// The console's start-up stages (ps5/src/stage.c): the vulkan stage stops before any GPU work
-+extern "C" void ps5_stage(const char *name);
-+#endif
-+
- namespace gfx {
- 
- namespace detail {
-@@ -186,6 +191,10 @@ void CreateInstance() {
+@@ -186,6 +186,10 @@ void CreateInstance() {
      info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
      info.ppEnabledExtensionNames = extensions.data();
      Check(vkCreateInstance(&info, nullptr, &g.instance), "vkCreateInstance");
@@ -83,7 +71,7 @@ index ef93e92..ce5e028 100644
  
      if (validation) {
          auto create = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
-@@ -366,6 +375,21 @@ void CreateDevice() {
+@@ -366,6 +370,21 @@ void CreateDevice() {
      vkGetPhysicalDeviceFeatures(g.physical_device, &supported);
      g.sampler_anisotropy = supported.samplerAnisotropy == VK_TRUE;
      features.features.samplerAnisotropy = supported.samplerAnisotropy;
@@ -105,13 +93,12 @@ index ef93e92..ce5e028 100644
  
      std::vector<const char *> extensions;
      if (!g.offscreen) {
-@@ -386,6 +410,10 @@ void CreateDevice() {
+@@ -386,6 +405,9 @@ void CreateDevice() {
      info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
      info.ppEnabledExtensionNames = extensions.data();
      Check(vkCreateDevice(g.physical_device, &info, nullptr, &g.device), "vkCreateDevice");
 +#ifdef __PROSPERO__
 +    volkLoadDevice(g.device);
-+    ps5_stage("vulkan");
 +#endif
  #ifdef __ANDROID__
      LoadCoreDeviceCommands(g.device);

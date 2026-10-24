@@ -4,7 +4,7 @@
  * Standard error reaches klog through a pipe and a thread (ps5_klog_capture_stderr), so what a
  * dying title writes there last is lost, and a raw write to descriptor 2 (Rust's panic message)
  * never arrives. ps5_report writes straight to klog (sceKernelDebugOutText) and to
- * /app0/userdata/stage.log instead. The crash reports built on it (report.c's fatal signals,
+ * /app0/userdata/crash.log instead. The crash reports built on it (report.c's fatal signals,
  * terminate.cpp's uncaught exceptions, the Rust panic hook in kazarov.patch) name each frame from
  * /app0/symbols.txt, which ps5/tools/link-title.sh writes beside eboot.bin.
  *
@@ -22,6 +22,8 @@
 #include <unistd.h>
 
 int sceKernelDebugOutText(int channel, const char *text);
+/* platform.c: asks the shell to close the title, and never returns */
+void catchReturnFromMain(int status);
 
 void
 ps5_report(const char *text)
@@ -29,7 +31,7 @@ ps5_report(const char *text)
    char line[640];
    snprintf(line, sizeof(line), "[" PS5_TITLE_NAME "] %s\n", text);
    sceKernelDebugOutText(0, line);
-   const int fd = open("/app0/userdata/stage.log", O_WRONLY | O_CREAT | O_APPEND, 0666);
+   const int fd = open("/app0/userdata/crash.log", O_WRONLY | O_CREAT | O_APPEND, 0666);
    if (fd >= 0) {
       (void)write(fd, line, strlen(line));
       fsync(fd);
@@ -155,4 +157,12 @@ ps5_report_signals(void)
       sigemptyset(&action.sa_mask);
       sigaction(fatal[i], &action, NULL);
    }
+}
+
+/* ------------------------------------------------------------- the exit */
+
+void
+ps5_exit(void)
+{
+   catchReturnFromMain(0);
 }
