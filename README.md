@@ -9,7 +9,7 @@ the Dark Chronicle / Dark Cloud 2 decompilation and its native port.**
 
 ![status](https://img.shields.io/badge/status-playable%20proof%20of%20concept-yellowgreen)
 ![upstream](https://img.shields.io/badge/upstream-d51e74b-blue)
-![title](https://img.shields.io/badge/title%20ID-PPSA99510-purple)
+![title](https://img.shields.io/badge/title%20ID-PPSA99765-purple)
 
 </div>
 
@@ -42,9 +42,9 @@ flowchart TD
     F["Rust library<br/>(x86_64-unknown-freebsd)"] --> C
     G["FFmpeg + libiconv<br/>(static, for the console)"] --> C
     C --> H["ps5/tools/link-title.sh"]
-    H --> I["dist/PPSA99510/<br/>eboot.bin, symbols.txt, sce_sys/ ..."]
+    H --> I["dist/PPSA99765/<br/>eboot.bin, symbols.txt, sce_sys/ ..."]
     J["Your PAL disc image"] -->|"extract-data.sh (dc2data)"| K["run/<br/>data.zip + data.json"]
-    I --> L(["PS5: /data/homebrew/PPSA99510"])
+    I --> L(["PS5: /data/homebrew/PPSA99765"])
     K --> L
 ```
 
@@ -111,7 +111,7 @@ Then [`ps5/tools/build.sh`](ps5/tools/build.sh) runs inside the image. It:
    kept in `build/vendor-backup/` and replaced);
 2. fetches and builds SDL3, volk, libiconv and FFmpeg for the console;
 3. configures upstream's CMake with the PS5 toolchain;
-4. compiles, and links the app into **`dist/PPSA99510/`**.
+4. compiles, and links the app into **`dist/PPSA99765/`**.
 
 After a `git pull`, run the same command again.
 
@@ -150,11 +150,11 @@ archive's size and entry count.
 
 ### Copying the app to the console
 
-Over FTP, into **`/data/homebrew/PPSA99510/`**:
+Over FTP, into **`/data/homebrew/PPSA99765/`**:
 
 | From | What |
 | --- | --- |
-| `dist/PPSA99510/` | everything in it: `eboot.bin`, `symbols.txt`, `sce_sys/`, `sce_module/`, `glyphs/`, `scripts/`, `licenses/` |
+| `dist/PPSA99765/` | everything in it: `eboot.bin`, `symbols.txt`, `sce_sys/`, `sce_module/`, `glyphs/`, `scripts/`, `licenses/` |
 | `run/` | `data.zip` and `data.json`, beside `eboot.bin` (not in a `data/` folder) |
 
 - Use the FTP client's **binary** transfer mode.
@@ -165,7 +165,7 @@ Over FTP, into **`/data/homebrew/PPSA99510/`**:
 The folder on the console:
 
 ```text
-/data/homebrew/PPSA99510/
+/data/homebrew/PPSA99765/
   eboot.bin, sce_sys/, sce_module/    the app
   symbols.txt                         function names, for crash reports
   glyphs/, scripts/, licenses/        button art, Luau scripts, licences

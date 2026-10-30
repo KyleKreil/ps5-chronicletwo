@@ -2,7 +2,7 @@
  * Chronicle Two for the PlayStation 5 - what runs before the game's main.
  *
  * ChronicleTwo's main is upstream's (vendor/ChronicleTwo/port/src/main.cpp), so the console's
- * start-up is a constructor. A title sees /app0 (= /data/homebrew/PPSA99510) and nothing else of
+ * start-up is a constructor. A title sees /app0 (= /data/homebrew/PPSA99765) and nothing else of
  * /data. The game root is the parent of DC2_DATA (port/src/platform/firstrun.cpp), so:
  *
  *   /app0/data.zip, /app0/data.json   dc2data's extraction, made on your computer (ps5/tools/extract-data.sh)
