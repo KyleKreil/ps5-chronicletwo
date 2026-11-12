@@ -4,10 +4,9 @@
 
 # Chronicle Two for PS5
 
-**An experimental PS5 homebrew port of [ChronicleTwo](https://github.com/TheMoonPeople/ChronicleTwo),
+**PS5 homebrew port of [ChronicleTwo](https://github.com/TheMoonPeople/ChronicleTwo),
 the Dark Chronicle / Dark Cloud 2 decompilation and its native port.**
 
-![status](https://img.shields.io/badge/status-playable%20proof%20of%20concept-yellowgreen)
 ![upstream](https://img.shields.io/badge/upstream-1dc0c47-blue)
 ![title](https://img.shields.io/badge/title%20ID-PPSA99765-purple)
 
@@ -17,33 +16,26 @@ the Dark Chronicle / Dark Cloud 2 decompilation and its native port.**
 
 - [Requirements](#requirements)
 - [Building](#building)
-- [Game data](#game-data)
 - [Installing and running](#installing-and-running)
-- [Logs and crash reports](#logs-and-crash-reports)
 - [Working on the port](#working-on-the-port)
 - [Troubleshooting](#troubleshooting)
-- [Repository layout](#repository-layout)
 - [Credits and licences](#credits-and-licences)
 
 ## Requirements
 
 **To build:**
 - Docker:
-  - **Windows:** Docker Desktop, with the commands below run from Git Bash.
+  - **Windows:** Docker Desktop
   - **Mac:** Docker Desktop or OrbStack. On Apple Silicon the x86-64 image runs under emulation, which
     is slower but works.
   - **Linux:** Docker Engine.
 - About 30 GB of free disk space for the image, the RADV build and the game build.
-- A network that does not inspect HTTPS while the image builds. A VPN or a security proxy that does
-  (Cloudflare WARP, Zscaler and the like) makes every download fail with `self-signed certificate`:
-  turn it off for the first build.
 
 **To run:**
 - A jailbroken PS5 with:
   - [etaHEN](https://github.com/etaHEN/etaHEN), or an equivalent, to enable homebrew;
   - [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus), which shows folders in `/data/homebrew` as apps;
   - an FTP server such as [ftpsrv](https://github.com/ps5-payload-dev/ftpsrv) (port 2121);
-  - [klogsrv](https://github.com/ps5-payload-dev/klogsrv) (port 3232), to read the console log.
 - Your own **PAL** disc image of *Dark Chronicle* (the European release). Upstream supports PAL only.
 
 ## Building
@@ -84,19 +76,6 @@ PS5_Vulkan steps build, then run `ps5/tools/build.sh`.
 
 </details>
 
-## Game data
-
-The console has no setup window, so you extract the disc on your computer with upstream's own
-extractor, `dc2data`. Put the image under `rom/`, which git ignores, and run:
-
-```sh
-ps5/tools/docker.sh ps5/tools/extract-data.sh "rom/Dark Chronicle (PAL).iso"
-```
-
-This builds the extractor (and the FFmpeg it uses for the movies) once, then writes **`run/data.zip`**
-(about 3.8 GB) and **`run/data.json`**. `ps5/tools/docker.sh python3 ps5/tools/zip-info.py` prints the
-archive's size and entry count.
-
 ## Installing and running
 
 ### Copying the app to the console
@@ -107,11 +86,6 @@ Over FTP, into **`/data/homebrew/PPSA99765/`**:
 | --- | --- |
 | `dist/PPSA99765/` | everything in it: `eboot.bin`, `symbols.txt`, `sce_sys/`, `sce_module/`, `glyphs/`, `scripts/`, `licenses/` |
 | `run/` | `data.zip` and `data.json`, beside `eboot.bin` (not in a `data/` folder) |
-
-- Use the FTP client's **binary** transfer mode.
-- Let `data.zip` finish uploading before launching: a launch during the upload finds it incomplete and
-  loads nothing (black screen with only the frame counter).
-- After a rebuild, only `eboot.bin` and `symbols.txt` change.
 
 The folder on the console:
 
@@ -124,45 +98,6 @@ The folder on the console:
   env.txt                             optional: settings as NAME=value lines, e.g. DC2_LOG=debug
   userdata/                           created on first start: saves/, logs/, crash.log, settings
 ```
-
-ShadowMountPlus shows the folder as a **Chronicle Two** tile on the home screen.
-
-The scripts `ps5/tools/console-files.py data`, `ps5/tools/deploy.sh` and `ps5/tools/run.sh` do the same
-copying and launching from the command line (with `PS5_HOST` set to the console's address); the manual
-route above is the one tested on hardware.
-
-## Logs and crash reports
-
-| Where | What |
-| --- | --- |
-| The console log (klog) | everything: the game's log and crash reports |
-| `userdata/crash.log` | crash reports, written straight to disk |
-| `userdata/logs/` | the game's own log |
-
-To record klog, run klogsrv on the console, then on your computer, before launching:
-
-```sh
-nc <console-ip> 3232 > klog.txt
-```
-
-On Windows without `nc`, PowerShell can do the same:
-
-```powershell
-$c = New-Object Net.Sockets.TcpClient('<console-ip>', 3232)
-$r = New-Object IO.StreamReader($c.GetStream())
-while (($l = $r.ReadLine()) -ne $null) { $l; Add-Content klog.txt $l }
-```
-
-A crash, an uncaught C++ exception or a Rust panic is reported in both klog and `crash.log`, with each
-stack frame named from `symbols.txt` (so upload the one from the same build as `eboot.bin`):
-
-```text
-[Chronicle Two] fatal signal 6 at 00000008000b90c0 (address 8000b90c2)
-[Chronicle Two]   #1  0000000001ee69ba tmalloc_small
-[Chronicle Two]   #2  0000000001ee5b55 mspace_malloc
-...
-```
-
 ## Working on the port
 
 Upstream is pinned as a submodule and never forked. The console's changes to it live in two patch files:
@@ -196,24 +131,6 @@ Host tests for the console layer's pure logic: `bash ps5/tests/run.sh`
 | Configure fails | `build/game/configure.log`. Inside Docker it is at `/ps5/build/game/configure.log`, in the `ps5-chronicletwo-build` volume. |
 | `imports that no module a title loads exports: …` | Each name needs a stub in `ps5/src/shims.c` and an entry in the `shims=(…)` list in `ps5/tools/link-title.sh`. |
 | `<header> not found`, or Linux-only code | Add an `#elif defined(__PROSPERO__)` branch in `vendor/`, then run `setup-source.sh --save`. |
-
-## Repository layout
-
-```text
-ps5/
-  cmake/ps5-game.cmake    what the console adds to upstream's CMake (SDL3, Vulkan, Rust target, link)
-  cpptrace/               a stand-in for cpptrace, which does not build for the console
-  docker/                 the build environment (Dockerfile, entry point)
-  patches/                chronicletwo.patch, kazarov.patch, sdl.patch
-  rust/                   Cargo config, compiler wrappers, libc compatibility for Rust's std
-  sce_sys/                app identity (param.json) and icon
-  sdl/                    SDL3 video, audio and joystick drivers for the console
-  src/                    start-up, platform layer, crash reports, emulated TLS, libc shims, volk
-  tests/                  host tests
-  tools/                  build, setup, link, data, deploy and run scripts
-vendor/ChronicleTwo/      upstream (submodule, pinned)
-LICENSES/                 licence texts of the code this repository includes
-```
 
 ## Credits and licences
 
