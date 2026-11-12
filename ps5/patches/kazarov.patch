@@ -1,52 +1,24 @@
-diff --git a/Cargo.toml b/Cargo.toml
-index 788afbd..15295f7 100644
---- a/Cargo.toml
-+++ b/Cargo.toml
-@@ -8,12 +8,17 @@ license = "MIT"
- path = "src/rust/lib.rs"
- crate-type = ["staticlib", "rlib"]
- 
-+# The desktop setup window (src/rust/setup.rs). A console build has none: --no-default-features.
-+[features]
-+default = ["desktop"]
-+desktop = ["dep:eframe", "dep:rfd"]
-+
- [dependencies]
- cxx = "=1.0.205"
- crc32fast = "1.5.2"
- encoding_rs = "=0.8.35"
--eframe = { version = "=0.36.2", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
--rfd = "=0.17.2"
-+eframe = { version = "=0.36.2", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"], optional = true }
-+rfd = { version = "=0.17.2", optional = true }
- gpt_disk_io = { version = "=0.16.2", features = ["std"] }
- iso9660-rs = "=1.0.2"
- memmap2 = "0.9.11"
 diff --git a/cmake/KazarovRust.cmake b/cmake/KazarovRust.cmake
-index fc9e9c7..154d0c1 100644
+index a4f044e..91a2b79 100644
 --- a/cmake/KazarovRust.cmake
 +++ b/cmake/KazarovRust.cmake
-@@ -17,7 +17,13 @@ set(CORROSION_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+@@ -17,8 +17,8 @@ set(CORROSION_BUILD_TESTS OFF CACHE BOOL "" FORCE)
  FetchContent_MakeAvailable(corrosion)
  
  get_filename_component(KZ_RUST_MANIFEST "${CMAKE_CURRENT_LIST_DIR}/../Cargo.toml" ABSOLUTE)
--corrosion_import_crate(MANIFEST_PATH ${KZ_RUST_MANIFEST} CRATES kazarov_core)
-+if(KZ_PS5)
-+    # The console: no desktop setup window. Its target, toolchain and -Zbuild-std come from the PS5
-+    # port's ps5-game.cmake (Rust_CARGO_TARGET, Rust_TOOLCHAIN) and build.sh (CARGO_UNSTABLE_BUILD_STD).
-+    corrosion_import_crate(MANIFEST_PATH ${KZ_RUST_MANIFEST} CRATES kazarov_core NO_DEFAULT_FEATURES)
-+else()
-+    corrosion_import_crate(MANIFEST_PATH ${KZ_RUST_MANIFEST} CRATES kazarov_core)
-+endif()
- # Keep the build's seed separate from a completed extraction in the build directory.
- set(KZ_GAMEPLAY_ARCHIVE "${CMAKE_BINARY_DIR}/assets/data.zip")
- corrosion_set_env_vars(kazarov_core "KAZAROV_GAMEPLAY_ARCHIVE=${KZ_GAMEPLAY_ARCHIVE}")
+-if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+-    # The desktop setup window (eframe, rfd) does not target iOS, which extracts without it.
++if(CMAKE_SYSTEM_NAME STREQUAL "iOS" OR KZ_PS5)
++    # The desktop setup window (eframe, rfd) does not target iOS or the PS5, which extract without it.
+     corrosion_import_crate(MANIFEST_PATH ${KZ_RUST_MANIFEST} CRATES kazarov_core NO_DEFAULT_FEATURES LOCKED)
+ else()
+     corrosion_import_crate(MANIFEST_PATH ${KZ_RUST_MANIFEST} CRATES kazarov_core LOCKED)
 diff --git a/include/gfx/context.hpp b/include/gfx/context.hpp
-index 695d6f4..c6b9ccc 100644
+index 8f4919c..eb3b6c2 100644
 --- a/include/gfx/context.hpp
 +++ b/include/gfx/context.hpp
-@@ -412,7 +412,9 @@ struct ThreadFlags {
-     uint32_t interpolation_tint = 0;
+@@ -1220,7 +1220,9 @@ struct ThreadFlags {
+     FragmentReplayOrigin fragment_origin; /**< Render-owner replay origin restored across nested and direct calls. */
  };
  
 -extern thread_local ThreadFlags tls;
@@ -57,10 +29,10 @@ index 695d6f4..c6b9ccc 100644
  // thread.cpp
  // Runs fn on the device thread: inline when the caller is one, else queued to the worker and waited for.
 diff --git a/src/cpp/gfx/renderer.cpp b/src/cpp/gfx/renderer.cpp
-index ef93e92..092fc1f 100644
+index 2b2a69b..ba80362 100644
 --- a/src/cpp/gfx/renderer.cpp
 +++ b/src/cpp/gfx/renderer.cpp
-@@ -186,6 +186,10 @@ void CreateInstance() {
+@@ -2261,6 +2261,10 @@ void CreateInstance() {
      info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
      info.ppEnabledExtensionNames = extensions.data();
      Check(vkCreateInstance(&info, nullptr, &g.instance), "vkCreateInstance");
@@ -71,12 +43,11 @@ index ef93e92..092fc1f 100644
  
      if (validation) {
          auto create = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
-@@ -366,6 +370,21 @@ void CreateDevice() {
-     vkGetPhysicalDeviceFeatures(g.physical_device, &supported);
-     g.sampler_anisotropy = supported.samplerAnisotropy == VK_TRUE;
-     features.features.samplerAnisotropy = supported.samplerAnisotropy;
+@@ -2491,6 +2495,20 @@ void CreateDevice() {
+     // The depth-planes pass needs the depth bounds test; it is optional and only the pass uses it.
+     features.features.depthBounds = supported.depthBounds;
+     g.depth_bounds = supported.depthBounds == VK_TRUE;
 +#ifdef __PROSPERO__
-+    // Out-of-range buffer and image accesses are clamped instead of faulting, wherever RADV offers it
 +    VkPhysicalDeviceVulkan13Features supported13 = {};
 +    supported13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
 +    VkPhysicalDeviceFeatures2 supported2 = {};
@@ -93,7 +64,7 @@ index ef93e92..092fc1f 100644
  
      std::vector<const char *> extensions;
      if (!g.offscreen) {
-@@ -386,6 +405,9 @@ void CreateDevice() {
+@@ -2527,6 +2545,9 @@ void CreateDevice() {
      info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
      info.ppEnabledExtensionNames = extensions.data();
      Check(vkCreateDevice(g.physical_device, &info, nullptr, &g.device), "vkCreateDevice");
@@ -104,10 +75,10 @@ index ef93e92..092fc1f 100644
      LoadCoreDeviceCommands(g.device);
  #endif
 diff --git a/src/cpp/gfx/thread.cpp b/src/cpp/gfx/thread.cpp
-index c95f0a0..bbb4337 100644
+index 1bd33b6..356af34 100644
 --- a/src/cpp/gfx/thread.cpp
 +++ b/src/cpp/gfx/thread.cpp
-@@ -19,7 +19,7 @@ namespace gfx {
+@@ -27,7 +27,7 @@ namespace gfx {
  
  namespace detail {
  
@@ -117,16 +88,15 @@ index c95f0a0..bbb4337 100644
  namespace {
  
 diff --git a/src/cpp/platform/files.cpp b/src/cpp/platform/files.cpp
-index 6b638f8..8a9e56e 100644
+index c0dc8d2..45a59f0 100644
 --- a/src/cpp/platform/files.cpp
 +++ b/src/cpp/platform/files.cpp
-@@ -204,6 +204,14 @@ int RenameExclusive(const fs::path &temp, const fs::path &path) {
-     return static_cast<int>(syscall(SYS_renameat2, AT_FDCWD, temp.c_str(), AT_FDCWD, path.c_str(), kNoReplace));
- #elif defined(__APPLE__)
+@@ -266,6 +266,13 @@ int RenameExclusive(const fs::path &temp, const fs::path &path) {
      return renamex_np(temp.c_str(), path.c_str(), RENAME_EXCL);
+ #elif defined(__SWITCH__)
+     return rename(temp.c_str(), path.c_str());
 +#elif defined(__PROSPERO__)
-+    // The console has no exclusive rename, and its title storage refuses link(), the fallback below
-+    // (every new save slot failed). One process writes these files: a check before the rename does.
++    // The console has no exclusive rename, and its title storage refuses link()
 +    if (access(path.c_str(), F_OK) == 0) {
 +        errno = EEXIST;
 +        return -1;
@@ -136,40 +106,40 @@ index 6b638f8..8a9e56e 100644
      errno = ENOSYS;
      return -1;
 diff --git a/src/cpp/platform/input.cpp b/src/cpp/platform/input.cpp
-index 512b068..ed65aaa 100644
+index c5a4797..faf4586 100644
 --- a/src/cpp/platform/input.cpp
 +++ b/src/cpp/platform/input.cpp
-@@ -250,8 +250,8 @@ bool ParseSource(std::string_view name, ActionKind kind, Source &source) {
+@@ -300,8 +300,8 @@ bool ParseSource(std::string_view name, ActionKind kind, Source &source) {
          std::size_t star = text.find('*');
          if (star != std::string_view::npos) {
              std::string_view factor = Trim(text.substr(star + 1));
--#ifdef __ANDROID__
--            // Android's libc++ has no floating-point from_chars.
-+#if defined(__ANDROID__) || defined(__PROSPERO__)
-+            // Android's libc++ has no floating-point from_chars, nor the PS5 SDK's (LLVM 18).
+-#if defined(__ANDROID__) || defined(SDL_PLATFORM_IOS)
+-            // Android's libc++ has no floating-point from_chars, and iOS's has it only from iOS 26.
++#if defined(__ANDROID__) || defined(SDL_PLATFORM_IOS) || defined(__PROSPERO__)
++            // Android's libc++ has no floating-point from_chars, iOS's has it only from iOS 26, nor the PS5 SDK's (LLVM 18).
              std::string factor_text(factor);
              char       *end = nullptr;
              scale = std::strtof(factor_text.c_str(), &end);
 diff --git a/src/cpp/platform/input_script.cpp b/src/cpp/platform/input_script.cpp
-index 8fed971..6857fcb 100644
+index 22178ee..f4bc967 100644
 --- a/src/cpp/platform/input_script.cpp
 +++ b/src/cpp/platform/input_script.cpp
-@@ -48,8 +48,8 @@ InputPadState Released() {
+@@ -55,8 +55,8 @@ InputPadState Released() {
      return state;
  }
  
--// Android's libc++ has no floating-point std::from_chars.
--#ifdef __ANDROID__
-+// Android's libc++ has no floating-point std::from_chars, nor the PS5 SDK's (LLVM 18).
-+#if defined(__ANDROID__) || defined(__PROSPERO__)
+-// Android's libc++ has no floating-point std::from_chars, and iOS's has it only from iOS 26.
+-#if defined(__ANDROID__) || defined(KZ_IOS)
++// Android's libc++ has no floating-point std::from_chars, iOS's has it only from iOS 26, nor the PS5 SDK's (LLVM 18).
++#if defined(__ANDROID__) || defined(KZ_IOS) || defined(__PROSPERO__)
  constexpr bool kFloatFromChars = false;
  #else
  constexpr bool kFloatFromChars = true;
 diff --git a/src/cpp/platform/paths.cpp b/src/cpp/platform/paths.cpp
-index 2c13164..96842ec 100644
+index d836c3b..92a8111 100644
 --- a/src/cpp/platform/paths.cpp
 +++ b/src/cpp/platform/paths.cpp
-@@ -123,6 +123,9 @@ fs::path PathsExecutable() {
+@@ -154,6 +154,9 @@ fs::path PathsExecutable() {
      if (size > 0 && size < path.size()) {
          return fs::path(std::wstring_view(path.data(), size));
      }
@@ -180,23 +150,14 @@ index 2c13164..96842ec 100644
      fs::path self = fs::read_symlink("/proc/self/exe", error);
      if (!error) {
 diff --git a/src/cpp/sce/eekernel_threads.cpp b/src/cpp/sce/eekernel_threads.cpp
-index ebdecfe..31a6bda 100644
+index eba144f..389b512 100644
 --- a/src/cpp/sce/eekernel_threads.cpp
 +++ b/src/cpp/sce/eekernel_threads.cpp
-@@ -5,6 +5,7 @@
- #include <eekernel.h>
- 
- #include <cstddef>
-+#include <cstdint>
- #include <cstdlib>
- #include <deque>
- #include <format>
-@@ -28,6 +29,39 @@ void *CreateFiber(std::size_t stack_size, void (*start)(void *), void *parameter
- void  SwitchToFiber(void *fiber);
- void  DeleteFiber(void *fiber);
- }
+@@ -89,6 +89,38 @@ _kz_fiber_trampoline:
+     bl _kz_fiber_entry
+     brk #0
+ )");
 +#elif defined(__PROSPERO__)
-+// The console's fiber switch, not ucontext (Context below says why)
 +extern "C" void kz_ps5_fiber_switch(void **save, void *resume);
 +asm(R"(
 +    .text
@@ -231,20 +192,14 @@ index ebdecfe..31a6bda 100644
  #else
  #include <ucontext.h>
  #endif
-@@ -81,6 +115,56 @@ void ContextDestroy(Context &c) {
+@@ -168,6 +200,49 @@ void ContextDestroy(Context &c) {
      }
  }
  
 +#elif defined(__PROSPERO__)
 +
-+// The console's getcontext and swapcontext are kernel calls that write a whole ucontext_t, the
-+// kernel's own, into an object sized by the SDK's header; a Thread is a heap block, and what the
-+// kernel writes past it is the next block's header (dlmalloc then aborted, loading the title's
-+// map). A fiber here is its stack and a stack pointer: the switch keeps the callee-saved registers
-+// and the floating-point control words on the stack it leaves, and takes them from the one it
-+// resumes (kz_ps5_fiber_switch, at the top).
-+
-+struct Context {
++// The console's swapcontext writes the kernel's larger ucontext_t past the SDK's, corrupting the heap
++struct Context : SanitizerStack {
 +    void *sp = nullptr;
 +    void *stack = nullptr;
 +};
@@ -256,10 +211,8 @@ index ebdecfe..31a6bda 100644
 +
 +void ContextInitMain(Context &) {}
 +
-+// The new stack as the switch leaves one: the control words (MXCSR's and the x87's defaults), six
-+// zeroed registers and FiberStart as the return address, placed so that FiberStart starts with the
-+// stack aligned as a call would leave it, and a zero above it for a return address it never takes.
 +void ContextCreate(Context &c) {
++    static_cast<SanitizerStack &>(c) = {};
 +    c.stack = std::malloc(kStackSize);
 +    if (c.stack == nullptr) {
 +        kz::Abort("eekernel", "out of memory for a thread stack");
@@ -283,18 +236,18 @@ index ebdecfe..31a6bda 100644
 +void ContextDestroy(Context &c) {
 +    std::free(c.stack);
 +    c.stack = nullptr;
++    c.sp = nullptr;
 +}
 +
- #else
+ #elif defined(KZ_ARM64_FIBERS)
  
- struct Context {
+ // A suspended thread is its stack pointer: kz_fiber_switch left the saved registers there.
 diff --git a/src/rust/lib.rs b/src/rust/lib.rs
-index 7ebcac5..eab6223 100644
+index f82914d..854e10f 100644
 --- a/src/rust/lib.rs
 +++ b/src/rust/lib.rs
-@@ -1,6 +1,21 @@
- pub mod core;
-+#[cfg(feature = "desktop")]
+@@ -6,6 +6,20 @@ mod host_models;
+ #[cfg(feature = "desktop-ui")]
  mod setup;
  
 +/// The console: a panic's message goes to klog through the title's ps5_report (ps5/src/report.c);
@@ -314,49 +267,24 @@ index 7ebcac5..eab6223 100644
  use core::zip_archive::Archive;
  
  #[cxx::bridge(namespace = "kazarov")]
-@@ -61,7 +76,14 @@ mod ffi {
- }
- 
- fn setup_data(title: &str, data_root: &str) -> Result<bool, core::CoreError> {
--    setup::run(title, data_root.as_ref())
-+    #[cfg(feature = "desktop")]
-+    return setup::run(title, data_root.as_ref());
-+    // Without the desktop window (the PS5 port) the data is extracted beforehand on a computer.
-+    #[cfg(not(feature = "desktop"))]
-+    {
-+        let _ = (title, data_root);
-+        Ok(false)
-+    }
- }
- 
- fn bridge_smoke(value: &str) -> Result<String, core::CoreError> {
 diff --git a/src/rust/zip_archive.rs b/src/rust/zip_archive.rs
-index 1ff4a76..3405a5e 100644
+index e768ae1..dbe93cc 100644
 --- a/src/rust/zip_archive.rs
 +++ b/src/rust/zip_archive.rs
-@@ -209,13 +209,19 @@ fn decompress_exact(source: &[u8], out: &mut [u8]) -> CoreResult<()> {
- impl Archive {
-     /// Opens and validates an archive's central directory, preferring a memory map.
+@@ -212,7 +212,11 @@ impl Archive {
+     /// does not have to spare, so the disc image's mappings during verification or the game's arenas after
+     /// an extraction could no longer be placed.
      pub fn open(path: &Path) -> CoreResult<Archive> {
-+        // The PS5 (the FreeBSD target here) brings a mapped file wholly into wired memory as it
-+        // is mapped: data.zip's gigabytes would starve the system. It reads instead.
-+        Self::open_with(path, cfg!(not(target_os = "freebsd")))
+-        let map = !cfg!(any(target_os = "ios", kazarov_mapped_source));
++        // The PS5 (FreeBSD here) wires a mapped file wholly into memory
++        Self::open_with(path, !cfg!(any(target_os = "ios", target_os = "freebsd", kazarov_mapped_source)))
 +    }
 +
 +    fn open_with(path: &Path, map: bool) -> CoreResult<Archive> {
          let context = |error: CoreError| fail(format!("{}: {error}", path.display()));
          let file = File::open(path).map_err(|e| context(e.into()))?;
          let length = file.metadata().map_err(|e| context(e.into()))?.len();
-         // SAFETY: archives are treated as immutable while open; concurrent truncation
-         // by another process is outside the supported contract.
--        let backing = match unsafe { memmap2::Mmap::map(&file) } {
--            Ok(map) if map.len() as u64 == length => Backing::Mapped(map),
-+        let backing = match map.then(|| unsafe { memmap2::Mmap::map(&file) }) {
-+            Some(Ok(map)) if map.len() as u64 == length => Backing::Mapped(map),
-             _ => Backing::File(file),
-         };
-         let mut archive = Archive {
-@@ -310,6 +316,7 @@ impl Archive {
+@@ -319,6 +323,7 @@ impl Archive {
          }
          let directory = self.bytes(directory_offset, directory_size)?;
          let mut entries = Vec::with_capacity(count as usize);
@@ -364,7 +292,7 @@ index 1ff4a76..3405a5e 100644
          let mut at = 0usize;
          for _ in 0..count {
              if at + CENTRAL_HEADER > directory.len() || u32_at(&directory, at) != CENTRAL_SIGNATURE
-@@ -387,26 +394,12 @@ impl Archive {
+@@ -396,26 +401,12 @@ impl Archive {
              if method == METHOD_STORED && compressed != size {
                  return Err(fail(format!("stored entry size mismatch: {name}")));
              }
@@ -397,7 +325,7 @@ index 1ff4a76..3405a5e 100644
              entries.push(Entry {
                  name,
                  method,
-@@ -417,10 +410,59 @@ impl Archive {
+@@ -426,10 +417,59 @@ impl Archive {
              });
              at = next;
          }
@@ -457,7 +385,7 @@ index 1ff4a76..3405a5e 100644
      pub fn path(&self) -> &Path {
          &self.path
      }
-@@ -753,9 +795,8 @@ impl<W: Write> CountingWriter<W> {
+@@ -776,9 +816,8 @@ impl<W: Write> CountingWriter<W> {
      }
  }
  
@@ -469,7 +397,7 @@ index 1ff4a76..3405a5e 100644
      let mut padding = if misalignment == 0 {
          0
      } else {
-@@ -764,6 +805,17 @@ fn local_header(name: &str, method: u16, crc: u32, compressed: u64, size: u64, a
+@@ -787,6 +826,17 @@ fn local_header(name: &str, method: u16, crc: u32, compressed: u64, size: u64, a
      if padding != 0 && padding < 4 {
          padding += ALIGNMENT as usize;
      }
@@ -487,7 +415,7 @@ index 1ff4a76..3405a5e 100644
      let extra_length = 20 + padding;
      let mut header = Vec::with_capacity(fixed + padding);
      header.extend(LOCAL_SIGNATURE.to_le_bytes());
-@@ -788,6 +840,7 @@ fn local_header(name: &str, method: u16, crc: u32, compressed: u64, size: u64, a
+@@ -811,6 +861,7 @@ fn local_header(name: &str, method: u16, crc: u32, compressed: u64, size: u64, a
          header.resize(header.len() + padding - 4, 0);
      }
      debug_assert_eq!((at + header.len() as u64) % ALIGNMENT, 0);
@@ -495,7 +423,7 @@ index 1ff4a76..3405a5e 100644
      header
  }
  
-@@ -1175,6 +1228,81 @@ mod tests {
+@@ -1198,6 +1249,81 @@ mod tests {
          (output, files)
      }
  
@@ -577,31 +505,3 @@ index 1ff4a76..3405a5e 100644
      #[test]
      fn round_trip_is_aligned_deterministic_and_zip64() {
          let temp = tempfile::tempdir().unwrap();
-diff --git a/tests/test_kz_ffmpeg.py b/tests/test_kz_ffmpeg.py
-index ffe33b4..36890d1 100644
---- a/tests/test_kz_ffmpeg.py
-+++ b/tests/test_kz_ffmpeg.py
-@@ -33,7 +33,7 @@ FLAGS = [
-     '--enable-decoder=mpeg2video,h264,alac,aac,pcm_s16le',
-     '--enable-parser=mpegvideo,h264,aac',
-     '--enable-encoder=alac',
--    '--enable-demuxer=mpegps,mov,wav',
-+    '--enable-demuxer=mpegps,mpegvideo,mov,wav',
-     '--enable-muxer=mp4',
-     '--enable-protocol=file',
-     '--enable-filter=aresample,aformat,anull,abuffer,abuffersink',
-diff --git a/tools/ffmpeg/kz-ffmpeg b/tools/ffmpeg/kz-ffmpeg
-index e4a9867..7419280 100644
---- a/tools/ffmpeg/kz-ffmpeg
-+++ b/tools/ffmpeg/kz-ffmpeg
-@@ -44,7 +44,9 @@ CONFIGURE_FLAGS = [
-     '--enable-decoder=mpeg2video,h264,alac,aac,pcm_s16le',
-     '--enable-parser=mpegvideo,h264,aac',
-     '--enable-encoder=alac',
--    '--enable-demuxer=mpegps,mov,wav',
-+    # mpegvideo: a .pss has no program stream map, so mpegps only probes its video stream, and
-+    # only the mpegvideo demuxer recognises MPEG-2 there (else: "unknown codec", mux EINVAL)
-+    '--enable-demuxer=mpegps,mpegvideo,mov,wav',
-     '--enable-muxer=mp4',
-     '--enable-protocol=file',
-     '--enable-filter=aresample,aformat,anull,abuffer,abuffersink',

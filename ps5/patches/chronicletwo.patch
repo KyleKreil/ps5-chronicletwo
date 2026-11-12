@@ -1,5 +1,39 @@
+diff --git a/port/CMakeLists.txt b/port/CMakeLists.txt
+index a33893e0..370f05ba 100644
+--- a/port/CMakeLists.txt
++++ b/port/CMakeLists.txt
+@@ -527,7 +527,11 @@ foreach(dependency IN ITEMS cpptrace fastgltf googletest libdwarf luau nlohmann_
+ endforeach()
+ # SDL's package marks its headers as non-system.
+ if(TARGET SDL3::Headers)
+-    set_property(TARGET SDL3::Headers PROPERTY SYSTEM TRUE)
++    get_target_property(ct_sdl_headers SDL3::Headers ALIASED_TARGET)
++    if(NOT ct_sdl_headers)
++        set(ct_sdl_headers SDL3::Headers)
++    endif()
++    set_property(TARGET ${ct_sdl_headers} PROPERTY SYSTEM TRUE)
+ endif()
+ 
+ if(WIN32)
+diff --git a/port/include/sce/libpad.h b/port/include/sce/libpad.h
+index e9d6b81f..d20342f5 100644
+--- a/port/include/sce/libpad.h
++++ b/port/include/sce/libpad.h
+@@ -15,6 +15,12 @@
+ #define InfoModeCurID 1
+ #define InfoModeCurExID 2
+ 
++#ifdef __PROSPERO__
++// The PS5's libScePad has its own scePadInit and scePadRead, which the console's input layer imports
++#define scePadInit ps2_scePadInit
++#define scePadRead ps2_scePadRead
++#endif
++
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
 diff --git a/port/src/crash/crash.cpp b/port/src/crash/crash.cpp
-index dc391176..2d8136c2 100644
+index 9f26091e..eb3b45af 100644
 --- a/port/src/crash/crash.cpp
 +++ b/port/src/crash/crash.cpp
 @@ -51,6 +51,9 @@ std::uint64_t CurrentThreadId() {
@@ -33,23 +67,22 @@ index dc391176..2d8136c2 100644
      static constexpr const char *kNames[31] = {"x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10",
                                                 "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19", "x20",
 diff --git a/port/src/main.cpp b/port/src/main.cpp
-index d9bc1006..81609d64 100644
+index a3e586e2..e2d02c42 100644
 --- a/port/src/main.cpp
 +++ b/port/src/main.cpp
-@@ -38,6 +38,12 @@
- #include "sound_port.hpp"
- #include "test_hooks.hpp"
+@@ -55,6 +55,11 @@
+ #include "switch_main.hpp"
+ #endif
  
 +#ifdef __PROSPERO__
-+// Crash reports that reach klog (ps5/src/report.c, terminate.cpp; kazarov.patch's Rust panic hook)
 +extern "C" void ps5_report_install(void);
 +extern "C" void kazarov_ps5_panic_hook(void);
 +#endif
 +
- int VSyncCallBack(int field);
- 
  namespace {
-@@ -316,6 +322,10 @@ int Run(int argc, const char **argv) {
+ 
+ constexpr float kLogicalWidth = 512.0f;
+@@ -394,6 +399,10 @@ int Run(int argc, const char **argv) {
      LogSessionHeader();
  
      CrashInit({.headless = options.headless || options.frames > 0 || !options.input.empty()});

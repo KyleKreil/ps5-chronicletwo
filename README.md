@@ -8,7 +8,7 @@
 the Dark Chronicle / Dark Cloud 2 decompilation and its native port.**
 
 ![status](https://img.shields.io/badge/status-playable%20proof%20of%20concept-yellowgreen)
-![upstream](https://img.shields.io/badge/upstream-d51e74b-blue)
+![upstream](https://img.shields.io/badge/upstream-1dc0c47-blue)
 ![title](https://img.shields.io/badge/title%20ID-PPSA99765-purple)
 
 </div>
