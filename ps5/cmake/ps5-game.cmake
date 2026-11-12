@@ -66,7 +66,7 @@ set(Vulkan_FOUND TRUE)
 # The console layer: klog, the pad, audio out, the libc names a title cannot import, the start-up
 # (environment, volk), the crash reports, emulated TLS and the libc functions Rust's std imports
 add_library(ps5_platform STATIC ${ps5}/src/platform.c ${ps5}/src/shims.c ${ps5}/src/startup.c
-    ${ps5}/src/report.c ${ps5}/src/terminate.cpp ${ps5}/src/emutls.c ${ps5}/src/env_file.c ${ps5}/src/volk_ps5.c
+    ${ps5}/src/report.c ${ps5}/src/terminate.cpp ${ps5}/src/emutls.c ${ps5}/src/env_file.c ${ps5}/src/data_check.c ${ps5}/src/volk_ps5.c
     ${ps5}/rust/compat.c)
 target_include_directories(ps5_platform PUBLIC ${ps5}/src)
 target_include_directories(ps5_platform PRIVATE ${SDL_DIR}/include ${radv_include} ${VOLK_DIR})
@@ -74,6 +74,9 @@ target_compile_definitions(ps5_platform PRIVATE VK_NO_PROTOTYPES)
 file(READ ${ps5}/sce_sys/param.json param_json)
 string(JSON PS5_TITLE_NAME GET "${param_json}" localizedParameters en-US titleName)
 target_compile_definitions(ps5_platform PRIVATE "PS5_TITLE_NAME=\"${PS5_TITLE_NAME}\"")
+file(READ ${PS5_PORT_DIR}/vendor/ChronicleTwo/tools/kazarov/data_version.json data_version_json)
+string(JSON PS5_DATA_VERSION GET "${data_version_json}" data_version)
+target_compile_definitions(ps5_platform PRIVATE "PS5_DATA_VERSION=${PS5_DATA_VERSION}ULL")
 set_target_properties(ps5_platform PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 # By its file, not its target: it is linked whole into the title (below)
 set(ps5_platform_archive ${CMAKE_BINARY_DIR}/libps5_platform.a)

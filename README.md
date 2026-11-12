@@ -15,8 +15,6 @@ the Dark Chronicle / Dark Cloud 2 decompilation and its native port.**
 
 ## Contents
 
-- [How it works](#how-it-works)
-- [Status](#status)
 - [Requirements](#requirements)
 - [Building](#building)
 - [Game data](#game-data)
@@ -26,53 +24,6 @@ the Dark Chronicle / Dark Cloud 2 decompilation and its native port.**
 - [Troubleshooting](#troubleshooting)
 - [Repository layout](#repository-layout)
 - [Credits and licences](#credits-and-licences)
-
-## How it works
-
-Upstream ChronicleTwo is a native PC port: the PS2 game's decompiled code, running on SDL3, Vulkan and a
-small Rust library. A PS5 is an x86-64 machine with a FreeBSD-based OS, so most of that code builds for
-it unchanged. This repository supplies the parts that differ on the console:
-
-```mermaid
-flowchart TD
-    A["ChronicleTwo (pinned submodule)<br/>decompiled game + PC port"] -->|"ps5/patches/*.patch"| B[Patched sources]
-    B --> C["CMake + ps5/cmake/ps5-game.cmake"]
-    D["SDL3 + console drivers<br/>(video, audio, DualSense)"] --> C
-    E["RADV Vulkan driver via volk<br/>(PS5_Vulkan)"] --> C
-    F["Rust library<br/>(x86_64-unknown-freebsd)"] --> C
-    G["FFmpeg + libiconv<br/>(static, for the console)"] --> C
-    C --> H["ps5/tools/link-title.sh"]
-    H --> I["dist/PPSA99765/<br/>eboot.bin, symbols.txt, sce_sys/ ..."]
-    J["Your PAL disc image"] -->|"extract-data.sh (dc2data)"| K["run/<br/>data.zip + data.json"]
-    I --> L(["PS5: /data/homebrew/PPSA99765"])
-    K --> L
-```
-
-| Piece | What the console needs instead |
-| --- | --- |
-| **Window, input, audio** | SDL3 with console video, audio and DualSense drivers (`ps5/sdl/`) |
-| **Graphics** | Mesa's RADV driver linked into the app. It exposes one entry point, so every Vulkan call goes through [volk](https://github.com/zeux/volk). Robust buffer and image access are on. |
-| **Rust code** | Cross-built for `x86_64-unknown-freebsd` with a rebuilt standard library. The desktop setup window is compiled out. |
-| **Game data** | `data.zip` is read with plain file reads: mapping it into memory would pin all ~3.8 GB of it and stall the console. |
-| **PS2 threads** | The game's PS2 threads are fibers. On the console they switch with a small switch of our own: the console's `ucontext` calls corrupted the heap. |
-| **Thread-local storage** | Our own build of compiler-rt's emulated TLS (`ps5/src/emutls.c`), with the console's types. |
-| **Files** | `startup.c` points the game at `/app0` (the app's folder) for data, saves and settings. |
-| **Packaging** | `link-title.sh` links everything, signs `eboot.bin` and writes `symbols.txt` for crash reports. |
-
-## Status
-
-| Step | State |
-| --- | --- |
-| Builds and links (Docker on Windows and on Apple Silicon) | ✅ |
-| Boots, loads the game data, reaches the title screen and menus | ✅ |
-| Plays (graphics, sound, DualSense) | ✅ The opening of the game, as far as it has been played |
-| Saving | ✅ Autosave and save slots |
-
-Upstream's PC port is itself a work in progress: it supports the opening sections of the game, not a
-full playthrough. Known rough edges on the console:
-
-- Indexing `data.zip` takes about 15 seconds at every start.
-- Only the PAL release is supported (upstream's limit).
 
 ## Requirements
 
@@ -100,7 +51,7 @@ full playthrough. Known rough edges on the console:
 ```sh
 git clone --recurse-submodules https://github.com/KyleKreil/ps5-chronicletwo
 cd ps5-chronicletwo
-ps5/tools/docker.sh 2>&1 | tee build.log
+ps5/tools/docker.sh
 ```
 
 The first run builds the Docker image (Arch Linux with LLVM and Rust, the PS5 payload SDK, PS5_Mesa,
@@ -236,7 +187,8 @@ Host tests for the console layer's pure logic: `bash ps5/tests/run.sh`
 
 | Symptom | Where to look |
 | --- | --- |
-| Black screen with only the frame counter | No game data: klog says `indexed 0 files`. `data.zip` is missing, still uploading, or was uploaded in text mode. Its size on the console must match `run/data.zip`'s. |
+| Black screen with only the frame counter | No game data. A notification at launch says which: `data.zip` or `data.json` is missing, or `data.zip` is incomplete (still uploading, or uploaded in text mode). Its size on the console must match `run/data.zip`'s. |
+| The app closes at once; klog says `No current Dark Chronicle data` | The data was extracted by another build (the notification says so too): run `extract-data.sh` again and upload the new `data.zip` and `data.json`. |
 | The app crashes | The crash report in klog or `userdata/crash.log` names the frames. Record klog until the app has closed. |
 | The console stalls or freezes | Wait before switching it off: a forced power-off can cost a database rebuild (Safe Mode → Rebuild Database). Then launch again with klog recording, to see the last thing the game did. |
 | `patch does not apply` while building | `setup-source.sh` replaces older applied patches itself. If it still fails, `git -C vendor/ChronicleTwo/tools/kazarov checkout -- .`, `git -C vendor/ChronicleTwo checkout -- .` and `git submodule update --init --recursive`. |

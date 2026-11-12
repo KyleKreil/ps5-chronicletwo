@@ -1,0 +1,17 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Host tests
+        run: bash ps5/tests/run.sh
+      - name: Patches apply to the pinned upstream
+        run: bash ps5/tools/setup-source.sh

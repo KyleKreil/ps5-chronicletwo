@@ -17,9 +17,11 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "data_check.h"
 #include "env_file.h"
 #include "platform.h"
 #include "report.h"
@@ -45,6 +47,28 @@ set_from_file(const char *name, const char *value, void *user)
    say("env.txt: %s=%s", name, value);
 }
 
+struct notify_request {
+   char reserved[45];
+   char message[3075];
+};
+int sceKernelSendNotificationRequest(int device, struct notify_request *request, size_t size, int blocking);
+
+static void
+check_data(void)
+{
+   const char *data = getenv("DC2_DATA");
+   if (!data || strcmp(data, "/app0/data") != 0)
+      return;
+   char problem[256];
+   if (data_check("/app0/data.zip", "/app0/data.json", PS5_DATA_VERSION, problem, sizeof problem))
+      return;
+   say("%s", problem);
+   struct notify_request request;
+   memset(&request, 0, sizeof request);
+   snprintf(request.message, sizeof request.message, "%s: %s", PS5_TITLE_NAME, problem);
+   sceKernelSendNotificationRequest(0, &request, sizeof request, 0);
+}
+
 __attribute__((constructor)) static void
 ps5_startup(void)
 {
@@ -63,6 +87,7 @@ ps5_startup(void)
       env_file_apply(file, set_from_file, NULL);
       fclose(file);
    }
+   check_data();
 
    /* Registered first, so it runs last, after the game's own handlers */
    atexit(ps5_exit);

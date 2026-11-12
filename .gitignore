@@ -10,3 +10,8 @@ data/
 run/
 __pycache__/
 docs/
+# local logs and editor/OS files
+build.log
+klog.txt
+.vscode/
+.DS_Store
