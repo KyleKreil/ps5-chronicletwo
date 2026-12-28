@@ -18,18 +18,12 @@ the Dark Chronicle / Dark Cloud 2 decompilation and its native port.**
 - [Building](#building)
 - [Installing and running](#installing-and-running)
 - [Working on the port](#working-on-the-port)
-- [Troubleshooting](#troubleshooting)
-- [Credits and licences](#credits-and-licences)
 
 ## Requirements
 
 **To build:**
-- Docker:
-  - **Windows:** Docker Desktop
-  - **Mac:** Docker Desktop or OrbStack. On Apple Silicon the x86-64 image runs under emulation, which
-    is slower but works.
-  - **Linux:** Docker Engine.
-- About 30 GB of free disk space for the image, the RADV build and the game build.
+- Linux, **or** Docker on Windows or macOS.
+- About 30 GB of free disk space.
 
 **To run:**
 - A jailbroken PS5 with:
@@ -41,40 +35,24 @@ the Dark Chronicle / Dark Cloud 2 decompilation and its native port.**
 ## Building
 
 ```sh
-git clone --recurse-submodules https://github.com/KyleKreil/ps5-chronicletwo
+git clone https://github.com/KyleKreil/ps5-chronicletwo
 cd ps5-chronicletwo
+```
+
+**Linux:**
+
+```sh
+./build.sh "/path/to/Dark Chronicle (PAL).iso"
+```
+
+**Windows, macOS (Docker):** put the disc image in `rom/` inside the repository, then:
+
+```sh
 ps5/tools/docker.sh
+ps5/tools/docker.sh ps5/tools/extract-data.sh "rom/Dark Chronicle (PAL).iso"
 ```
 
-The first run builds the Docker image (Arch Linux with LLVM and Rust, the PS5 payload SDK, PS5_Mesa,
-PS5_Vulkan and the RADV driver), which takes from about 15 minutes to over an hour. Later runs reuse it.
-
-Then [`ps5/tools/build.sh`](ps5/tools/build.sh) runs inside the image. It:
-1. applies `ps5/patches/` to `vendor/ChronicleTwo` (an older copy of the patches still applied there is
-   kept in `build/vendor-backup/` and replaced);
-2. fetches and builds SDL3, volk, libiconv and FFmpeg for the console;
-3. configures upstream's CMake with the PS5 toolchain;
-4. compiles, and links the app into **`dist/PPSA99765/`**.
-
-After a `git pull`, run the same command again.
-
-<details>
-<summary>Building without Docker (Linux)</summary>
-
-On Arch or CachyOS, put the PS5 stack beside this repository:
-
-```text
-~/ps5/
-  PS5_PayloadSDK/     https://github.com/mihawk-99/PS5_PayloadSDK
-  PS5_Mesa/           https://github.com/mihawk-99/PS5_Mesa
-  PS5_Vulkan/         https://github.com/mihawk-99/PS5_Vulkan   (at 252bf91)
-  ps5-chronicletwo/   this repository
-```
-
-Install the packages that [`ps5/docker/Dockerfile`](ps5/docker/Dockerfile) installs, build what its
-PS5_Vulkan steps build, then run `ps5/tools/build.sh`.
-
-</details>
+The app is built into **`dist/PPSA99765/`** and the game data into **`run/`**.
 
 ## Installing and running
 
@@ -113,39 +91,11 @@ To change upstream code:
 ps5/tools/setup-source.sh          # apply the patches (build.sh does this too)
 # edit files under vendor/ChronicleTwo, guarded with #ifdef __PROSPERO__
 ps5/tools/setup-source.sh --save   # write your edits back into the patches
-ps5/tools/docker.sh bash           # a shell in the build environment
+./build.sh                         # rebuild (Docker: ps5/tools/docker.sh)
 ```
 
 Host tests for the console layer's pure logic: `bash ps5/tests/run.sh`
 
-## Troubleshooting
+---
 
-| Symptom | Where to look |
-| --- | --- |
-| Black screen with only the frame counter | No game data. A notification at launch says which: `data.zip` or `data.json` is missing, or `data.zip` is incomplete (still uploading, or uploaded in text mode). Its size on the console must match `run/data.zip`'s. |
-| The app closes at once; klog says `No current Dark Chronicle data` | The data was extracted by another build (the notification says so too): run `extract-data.sh` again and upload the new `data.zip` and `data.json`. |
-| The app crashes | The crash report in klog or `userdata/crash.log` names the frames. Record klog until the app has closed. |
-| The console stalls or freezes | Wait before switching it off: a forced power-off can cost a database rebuild (Safe Mode → Rebuild Database). Then launch again with klog recording, to see the last thing the game did. |
-| `patch does not apply` while building | `setup-source.sh` replaces older applied patches itself. If it still fails, `git -C vendor/ChronicleTwo/tools/kazarov checkout -- .`, `git -C vendor/ChronicleTwo checkout -- .` and `git submodule update --init --recursive`. |
-| `self-signed certificate` while the image builds | A VPN or proxy inspects HTTPS: turn it off for the build. |
-| Configure fails | `build/game/configure.log`. Inside Docker it is at `/ps5/build/game/configure.log`, in the `ps5-chronicletwo-build` volume. |
-| `imports that no module a title loads exports: …` | Each name needs a stub in `ps5/src/shims.c` and an entry in the `shims=(…)` list in `ps5/tools/link-title.sh`. |
-| `<header> not found`, or Linux-only code | Add an `#elif defined(__PROSPERO__)` branch in `vendor/`, then run `setup-source.sh --save`. |
-
-## Credits and licences
-
-- **[ChronicleTwo](https://github.com/TheMoonPeople/ChronicleTwo)** by TheMoonPeople: the decompilation,
-  the native port, and the icon used here. It has no licence file; its build system, Kazarov, is MIT.
-- **[PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan)**, **[PS5_Mesa](https://github.com/mihawk-99/PS5_Mesa)**
-  and **[PS5_PayloadSDK](https://github.com/mihawk-99/PS5_PayloadSDK)** by Mihawk: RADV on the PS5, the link
-  recipe, the packaging tools and the platform layer.
-- **[ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk)**: the payload SDK.
-- **[rlx](https://github.com/MIT-RLX/rlx)**'s `rlx-ps5`: the recipe for Rust's standard library on the console.
-- **[rpcs3-PS5](https://github.com/lavavex/rpcs3-PS5)**: the FFmpeg and libiconv build scripts.
-- **[LLVM compiler-rt](https://github.com/llvm/llvm-project)**: emulated TLS (`ps5/src/emutls.c`).
-- **[SDL](https://github.com/libsdl-org/SDL)**, **[volk](https://github.com/zeux/volk)**,
-  **[FFmpeg](https://ffmpeg.org)** (LGPL build) and **[GNU libiconv](https://www.gnu.org/software/libiconv/)**.
-
-Each source file names its licence (MIT, Zlib, GPL-3.0-or-later, MIT OR Apache-2.0, or Apache-2.0 WITH
-LLVM-exception), and the texts are in [`LICENSES/`](LICENSES). Not affiliated with Sony, Level-5 or the
-ChronicleTwo project.
+Not affiliated with Sony, Level-5 or the ChronicleTwo project.
