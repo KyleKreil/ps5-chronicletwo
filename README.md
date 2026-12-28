@@ -8,7 +8,7 @@
 the Dark Chronicle / Dark Cloud 2 decompilation and its native port.**
 
 ![upstream](https://img.shields.io/badge/upstream-1dc0c47-blue)
-![title](https://img.shields.io/badge/title%20ID-PPSA99765-purple)
+![title](https://img.shields.io/badge/title%20ID-PPSA98989-purple)
 
 </div>
 
@@ -52,23 +52,23 @@ ps5/tools/docker.sh
 ps5/tools/docker.sh ps5/tools/extract-data.sh "rom/Dark Chronicle (PAL).iso"
 ```
 
-The app is built into **`dist/PPSA99765/`** and the game data into **`run/`**.
+The app is built into **`dist/PPSA98989/`** and the game data into **`run/`**.
 
 ## Installing and running
 
 ### Copying the app to the console
 
-Over FTP, into **`/data/homebrew/PPSA99765/`**:
+Over FTP, into **`/data/homebrew/PPSA98989/`**:
 
 | From | What |
 | --- | --- |
-| `dist/PPSA99765/` | everything in it: `eboot.bin`, `symbols.txt`, `sce_sys/`, `sce_module/`, `glyphs/`, `scripts/`, `licenses/` |
+| `dist/PPSA98989/` | everything in it: `eboot.bin`, `symbols.txt`, `sce_sys/`, `sce_module/`, `glyphs/`, `scripts/`, `licenses/` |
 | `run/` | `data.zip` and `data.json`, beside `eboot.bin` (not in a `data/` folder) |
 
 The folder on the console:
 
 ```text
-/data/homebrew/PPSA99765/
+/data/homebrew/PPSA98989/
   eboot.bin, sce_sys/, sce_module/    the app
   symbols.txt                         function names, for crash reports
   glyphs/, scripts/, licenses/        button art, Luau scripts, licences
