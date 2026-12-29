@@ -4,7 +4,6 @@
 #   ps5/tools/docker.sh                          ps5/tools/build.sh
 #   ps5/tools/docker.sh ps5/tools/build.sh ct_port
 #   ps5/tools/docker.sh ps5/tools/extract-data.sh "rom/Dark Chronicle (PAL).iso"
-#   PS5_HOST=192.168.1.50 ps5/tools/docker.sh ps5/tools/deploy.sh
 #   ps5/tools/docker.sh bash                     a shell
 #
 # Needs Docker (Docker Desktop, OrbStack or Colima on a Mac; Docker Desktop with Git Bash or WSL2 on
@@ -39,5 +38,5 @@ exec docker run --rm ${tty[@]+"${tty[@]}"} --platform linux/amd64 \
     -v "$host_root:/ps5/ps5-chronicletwo" \
     -v ps5-chronicletwo-build:/ps5/build \
     -e PS5_BUILD_DIR=/ps5/build/game -e PS5_HOST_BUILD_DIR=/ps5/build/host \
-    -e PS5_HOST="${PS5_HOST:-}" -e JOBS \
+    -e JOBS \
     "$image" "${@:-ps5/tools/build.sh}"

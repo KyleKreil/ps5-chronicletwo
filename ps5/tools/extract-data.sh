@@ -5,9 +5,8 @@
 #
 # Builds upstream's own extractor, dc2data, for this host (build/host, with upstream's minimal LGPL
 # FFmpeg from tools/kazarov/scripts/build/kz-ffmpeg in .deps/ffmpeg-host), and extracts into run/:
-# data.zip and data.json, the game root the console's /app0 becomes. Then upload it:
-#
-#   python3 ps5/tools/console-files.py data      (run/ -> /data/homebrew/<TITLE_ID>/)
+# data.zip and data.json, the game root the console's /app0 becomes. Then copy both over FTP
+# into /data/homebrew/<TITLE_ID>/.
 #
 # The console has no setup window (kazarov.patch: no desktop feature), so this is the only way the
 # data gets there. Nothing of the disc is ever committed (.gitignore: run/).
@@ -41,4 +40,4 @@ mkdir -p "$root/run"
 # DC2_DATA=/app0/data makes /app0 the root on the console: ps5/src/startup.c)
 "$dc2data" extract "$iso" "$root/run/data"
 "$dc2data" check "$root/run/data"
-echo "==> $root/run: ready for python3 ps5/tools/console-files.py data"
+echo "==> $root/run: ready to copy to the console"

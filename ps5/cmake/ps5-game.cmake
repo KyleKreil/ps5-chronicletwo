@@ -33,8 +33,7 @@ set(CT_ENABLE_TRACY OFF CACHE BOOL "" FORCE)
 set(CT_LTO off CACHE STRING "" FORCE)
 set(CT_X86_64_LEVEL znver2 CACHE STRING "" FORCE)
 set(CT_SYMBOLS off CACHE STRING "" FORCE)
-# cpptrace does not build for the console: ps5/cpptrace stands in for it (crash frames come from klog,
-# ps5/tools/run.sh)
+# cpptrace does not build for the console: ps5/cpptrace stands in for it (crash frames come from klog)
 set(FETCHCONTENT_SOURCE_DIR_CPPTRACE ${ps5}/cpptrace CACHE PATH "" FORCE)
 
 # No C++ modules in the port: no scan for them either. (CMake's scan runs clang-scan-deps on the
