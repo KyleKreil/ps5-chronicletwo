@@ -2,7 +2,7 @@
 # Chronicle Two for the PlayStation 5 - the whole build on an Arch-based Linux host, no Docker.
 #
 #   ./build.sh                          build the app into dist/<TITLE_ID>/
-#   ./build.sh "/path/to/disc.iso"      ... and extract your PAL disc's data into run/
+#   ./build.sh "/path/to/disc.iso"      ... and add your PAL disc's data to it
 #
 # Installs missing packages (asks first, through sudo), fetches the PS5 stack into .deps/stack/,
 # builds RADV once, then runs ps5/tools/build.sh. Finished steps are skipped on later runs.
@@ -188,7 +188,7 @@ step "Checking the output" check
 
 printf '\nBuilt in %s: %s\n' "$(clock $((SECONDS - began)))" "$root/dist/"
 if [[ -n $iso ]]; then
-    printf 'Game data: %s\n' "$root/run/"
+    printf 'The game data is in it: copy the whole title folder to the console.\n'
 else
     printf 'No disc image given. For the game data: ./build.sh "/path/to/Dark Chronicle (PAL).iso"\n'
 fi

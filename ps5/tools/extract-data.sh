@@ -4,12 +4,12 @@
 #   ps5/tools/extract-data.sh "/path/to/Dark Chronicle (PAL).iso"
 #
 # Builds upstream's own extractor, dc2data, for this host (build/host, with upstream's minimal LGPL
-# FFmpeg from tools/kazarov/scripts/build/kz-ffmpeg in .deps/ffmpeg-host), and extracts into run/:
-# data.zip and data.json, the game root the console's /app0 becomes. Then copy both over FTP
-# into /data/homebrew/<TITLE_ID>/.
+# FFmpeg from tools/kazarov/scripts/build/kz-ffmpeg in .deps/ffmpeg-host), and extracts data.zip and
+# data.json into dist/<TITLE_ID>/, beside the app (PS5_DIST_DIR instead of dist/, as in
+# link-title.sh). Then copy that folder over FTP to /data/homebrew/<TITLE_ID>/.
 #
 # The console has no setup window (kazarov.patch: no desktop feature), so this is the only way the
-# data gets there. Nothing of the disc is ever committed (.gitignore: run/).
+# data gets there. Nothing of the disc is ever committed (.gitignore: dist/).
 #
 # SPDX-License-Identifier: MIT
 set -euo pipefail
@@ -35,9 +35,11 @@ fi
 ninja -C "$host" dc2data
 dc2data=$(find "$host" -name dc2data -type f -perm -u+x | head -1)
 [[ -n $dc2data ]] || { echo "extract-data.sh: no dc2data in $host" >&2; exit 1; }
-mkdir -p "$root/run"
-# dc2data takes <game-root>/data and writes data.zip and data.json into the game root, run/ (as
+title=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' "$root/ps5/sce_sys/param.json")
+app="${PS5_DIST_DIR:-$root/dist}/$title"
+mkdir -p "$app"
+# dc2data takes <game-root>/data and writes data.zip and data.json into the game root, $app (as
 # DC2_DATA=/app0/data makes /app0 the root on the console: ps5/src/startup.c)
-"$dc2data" extract "$iso" "$root/run/data"
-"$dc2data" check "$root/run/data"
-echo "==> $root/run: ready to copy to the console"
+"$dc2data" extract "$iso" "$app/data"
+"$dc2data" check "$app/data"
+echo "==> $app: data.zip and data.json added"

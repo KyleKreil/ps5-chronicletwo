@@ -53,18 +53,13 @@ ps5/tools/docker.sh
 ps5/tools/docker.sh ps5/tools/extract-data.sh "rom/Dark Chronicle (PAL).iso"
 ```
 
-The app is built into **`dist/PPSA98989/`** and the game data into **`run/`**.
+The app and your game data are built into **`dist/PPSA98989/`**.
 
 ## Installing and running
 
 ### Copying the app to the console
 
-Over FTP, into **`/data/homebrew/PPSA98989/`**:
-
-| From | What |
-| --- | --- |
-| `dist/PPSA98989/` | everything in it: `eboot.bin`, `symbols.txt`, `sce_sys/`, `sce_module/`, `glyphs/`, `scripts/`, `licenses/` |
-| `run/` | `data.zip` and `data.json`, beside `eboot.bin` (not in a `data/` folder) |
+Over FTP, copy everything in `dist/PPSA98989/` into **`/data/homebrew/PPSA98989/`**.
 
 The folder on the console:
 
