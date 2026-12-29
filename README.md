@@ -95,8 +95,6 @@ ps5/tools/setup-source.sh --save   # write your edits back into the patches
 ./build.sh                         # rebuild (Docker: ps5/tools/docker.sh)
 ```
 
-Host tests for the console layer's pure logic: `bash ps5/tests/run.sh`
-
 ## Credits
 
 Builds on [ChronicleTwo](https://github.com/TheMoonPeople/ChronicleTwo), Mihawk's
