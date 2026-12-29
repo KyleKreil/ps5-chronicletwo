@@ -214,8 +214,9 @@ static bool PS5_JoystickGetGamepadMapping(int device_index, SDL_GamepadMapping *
         .leftstick = { EMappingKind_Button, 6 },
         .rightstick = { EMappingKind_Button, 7 },
         .start = { EMappingKind_Button, 8 },
-        /* the pad's CREATE button is the shell's: the touch pad's click is "back" */
-        .back = { EMappingKind_Button, 9 },
+        /* the pad's CREATE button is the shell's. A DualSense's Select is the touch pad's click
+         * (kazarov's gamepad_map.hpp): reported as "back", the game ignores it */
+        .touchpad = { EMappingKind_Button, 9 },
         .dpup = { EMappingKind_Button, 10 },
         .dpdown = { EMappingKind_Button, 11 },
         .dpleft = { EMappingKind_Button, 12 },
