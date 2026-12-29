@@ -18,6 +18,7 @@ the Dark Chronicle / Dark Cloud 2 decompilation and its native port.**
 - [Building](#building)
 - [Installing and running](#installing-and-running)
 - [Working on the port](#working-on-the-port)
+- [Credits](#credits)
 
 ## Requirements
 
@@ -95,6 +96,14 @@ ps5/tools/setup-source.sh --save   # write your edits back into the patches
 ```
 
 Host tests for the console layer's pure logic: `bash ps5/tests/run.sh`
+
+## Credits
+
+Builds on [ChronicleTwo](https://github.com/TheMoonPeople/ChronicleTwo), Mihawk's
+[PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan),
+[PS5_Mesa](https://github.com/mihawk-99/PS5_Mesa) and
+[PS5_PayloadSDK](https://github.com/mihawk-99/PS5_PayloadSDK), and
+[rlx](https://github.com/MIT-RLX/rlx). Each source file names its license; the texts are in [`LICENSES/`](LICENSES).
 
 ---
 
