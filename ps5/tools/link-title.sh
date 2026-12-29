@@ -9,7 +9,7 @@
 # of this title's SDK pin, the heap and thread wraps, the libc names bound to ps5_*),
 # its CRT, its native tool (ELF -> the console's fake SELF) and its libc.prx,
 # as its CTS title links them. The title folder, dist/<TITLE_ID>/, gets the
-# signed eboot.bin, sce_sys/ and the licences. OBJECT may be an archive.
+# signed eboot.bin and sce_sys/. OBJECT may be an archive.
 # PS5_DIST_DIR is where the title folder goes instead of dist/ (the builder kit).
 #
 # Copyright (C) 2026 Mihawk
@@ -184,10 +184,6 @@ mv "$work/eboot.elf.new" "$work/eboot.elf"
 archive_revision=$(sed -n 's/^revision: //p' "$(dirname "$(dirname "$archive")")/PROVENANCE.txt" 2>/dev/null || true)
 printf '==> %s: %s (eboot.bin %s bytes; RADV %s)\n' "$title_id" "$app" \
     "$(stat -c %s "$app/eboot.bin")" "${archive_revision:0:11}"
-# The licences beside eboot.bin
-mkdir -p "$app/licenses"
-cp "$vulkan/LICENSE" "$app/licenses/PS5_Vulkan-LICENSE.txt"
-cp "$root/vendor/ChronicleTwo/tools/kazarov/LICENSE" "$app/licenses/Kazarov-LICENSE.txt"
 # Chronicle Two: the button symbols, which the game loads from glyphs/ beside the executable
 # (port/CMakeLists.txt copies them into the build tree),
 # and the Luau scripts from scripts/ (port/cmake/luau.cmake; port/src/luau_runtime.cpp looks

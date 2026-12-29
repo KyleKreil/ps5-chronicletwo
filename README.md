@@ -67,7 +67,7 @@ The folder on the console:
 /data/homebrew/PPSA98989/
   eboot.bin, sce_sys/, sce_module/    the app
   symbols.txt                         function names, for crash reports
-  glyphs/, scripts/, licenses/        button art, Luau scripts, licences
+  glyphs/, scripts/                    button art, Luau scripts
   data.zip, data.json                 your extracted game data
   env.txt                             optional: settings as NAME=value lines, e.g. DC2_LOG=debug
   userdata/                           created on first start: saves/, logs/, crash.log, settings
