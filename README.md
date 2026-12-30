@@ -72,6 +72,11 @@ The folder on the console:
   env.txt                             optional: settings as NAME=value lines, e.g. DC2_LOG=debug
   userdata/                           created on first start: saves/, logs/, crash.log, settings
 ```
+
+### Settings menu
+
+In the game's **Options** menu, click the touchpad to open **PC SETTINGS**.
+
 ## Working on the port
 
 Upstream is pinned as a submodule and never forked. The console's changes to it live in two patch files:
