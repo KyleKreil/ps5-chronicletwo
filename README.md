@@ -10,6 +10,8 @@ the Dark Chronicle / Dark Cloud 2 decompilation and its native port.**
 ![upstream](https://img.shields.io/badge/upstream-1dc0c47-blue)
 ![title](https://img.shields.io/badge/title%20ID-PPSA98989-purple)
 
+<img src="ps5/screenshots/start-menu.webp" alt="The title menu running on a PS5" width="720">
+
 </div>
 
 ## Contents
@@ -76,6 +78,8 @@ The folder on the console:
 ### Settings menu
 
 In the game's **Options** menu, click the touchpad to open **PC SETTINGS**.
+
+<img src="ps5/screenshots/settings.webp" alt="The PC SETTINGS menu" width="600">
 
 ## Working on the port
 
